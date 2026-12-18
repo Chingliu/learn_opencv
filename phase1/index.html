@@ -70,6 +70,7 @@ cv::cvtColor(bgr, gray, cv::COLOR_BGR2GRAY);</code></pre>
 </section>
 
 <section class="chapter" id="rgb"><h2>04 · RGB、BGR 与通道</h2>
+<h3>4.0 用三维空间理解 RGB 颜色立方体</h3><p>把 R、G、B 分别看作 x、y、z 三个轴，每个颜色就是立方体中的一个点。黑色位于 (0,0,0)，白色位于 (255,255,255)，三个轴的纯色端点分别是红、绿、蓝。拖动旋转观察颜色空间。这个模型帮助你理解“一个像素的颜色是多个分量共同决定的”。</p><figure><div id="rgb3d" style="height:360px;background:#f3f6fb;border-radius:8px;position:relative;overflow:hidden"><div id="rgb3dStatus" style="padding:18px;color:#617084">正在加载 3D 颜色空间……若无法加载，下面的二维交互实验仍可正常使用。</div></div><figcaption>Three.js 交互颜色立方体。可拖动旋转，滚轮缩放；需要浏览器能访问 jsDelivr CDN。</figcaption></figure>
 <h3>4.1 通道（Channel）是什么？</h3><p>通道可以理解为每个像素里的一组独立数值平面。三通道彩色图的每个像素有三个分量。RGB 是红绿蓝顺序；OpenCV 使用 <b>BGR</b> 作为很多默认彩色图像 API 的通道顺序。</p>
 <figure><canvas id="channels" width="700" height="280"></canvas><figcaption>一个像素的三个通道分量。下方展示同一组数值按 RGB 与 BGR 解释时的差异。</figcaption><div class="controls"><label>第 1 分量 <input id="c1" type="range" min="0" max="255" value="240"></label><label>第 2 分量 <input id="c2" type="range" min="0" max="255" value="100"></label><label>第 3 分量 <input id="c3" type="range" min="0" max="255" value="30"></label></div><div class="grid2"><div class="panel">按 RGB 解释：<span id="rgbBox" class="pixel"></span> <b id="rgbText"></b></div><div class="panel">按 BGR 解释：<span id="bgrBox" class="pixel"></span> <b id="bgrText"></b></div></div></figure>
 <h3>4.2 为什么 OpenCV 用 BGR？</h3><p>这是 OpenCV 历史接口约定。使用 <code>imread</code> 读取常见彩色图片后，默认得到 BGR 顺序。很多其他库和网页 CSS 使用 RGB。两边交换顺序时，图像可能出现明显偏色。</p>
@@ -196,4 +197,32 @@ function drawMatrix(){let c=$('matrixView').getContext('2d');c.clearRect(0,0,700
 function drawMemory(){let c=$('memoryView').getContext('2d');c.clearRect(0,0,700,210);for(let i=0;i<12;i++){let x=25+i*54;c.fillStyle=['#477bd8','#1b9b68','#d15a45'][i%3];c.fillRect(x,55,50,55);c.fillStyle='white';c.font='12px sans-serif';c.fillText(['B','G','R'][i%3],x+18,87);c.fillStyle='#182230';c.font='11px sans-serif';c.fillText('byte '+i,x+3,130)}c.fillStyle='#182230';c.font='16px sans-serif';c.fillText('像素 0',25,35);c.fillText('像素 1',187,35);c.fillText('像素 2',349,35);c.fillText('像素 3',511,35);c.fillText('每个 CV_8UC3 像素占 3 字节',25,180)}drawMemory();
 function answer(btn,ok){let box=btn.parentElement.parentElement;box.querySelectorAll('button').forEach(b=>b.disabled=true);let f=box.querySelector('.feedback');f.textContent=ok?'正确。继续保持这种理解！':'不正确。建议回到对应章节重新看一遍。';f.style.color=ok?'#16794b':'#a65b12'}
 </script>
-</body></html>
+<script type="module">
+try {
+ const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+ const host=document.getElementById('rgb3d'); host.innerHTML='';
+ const scene=new THREE.Scene(); scene.background=new THREE.Color(0xf3f6fb);
+ const camera=new THREE.PerspectiveCamera(48,host.clientWidth/360,0.1,100);
+ camera.position.set(3.5,3.0,4.5);
+ const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(host.clientWidth,360); host.appendChild(renderer.domElement);
+ const n=14,positions=[],colors=[];
+ for(let r=0;r<n;r++)for(let g=0;g<n;g++)for(let b=0;b<n;b++){
+   positions.push((r/(n-1)-.5)*2,(g/(n-1)-.5)*2,(b/(n-1)-.5)*2);
+   colors.push(r/(n-1),g/(n-1),b/(n-1));
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const cloud=new THREE.Points(geo,new THREE.PointsMaterial({size:.055,vertexColors:true,sizeAttenuation:true}));scene.add(cloud);
+ const axes=new THREE.AxesHelper(1.45);scene.add(axes);
+ const edges=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,2,2)),new THREE.LineBasicMaterial({color:0x53647d}));scene.add(edges);
+ const labels=document.createElement('div');labels.style.cssText='position:absolute;left:12px;bottom:10px;color:#34445a;font:13px sans-serif;background:#ffffffcc;padding:6px 9px;border-radius:6px';labels.textContent='R：红轴 · G：绿轴 · B：蓝轴';host.appendChild(labels);
+ let dragging=false,px=0,py=0,rotY=.45,rotX=.35;
+ renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+ renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+ renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;rotY+=(e.clientX-px)*.008;rotX+=(e.clientY-py)*.008;px=e.clientX;py=e.clientY});
+ renderer.domElement.addEventListener('wheel',e=>{camera.position.multiplyScalar(e.deltaY>0?1.08:.92);e.preventDefault()},{passive:false});
+ function animate(){requestAnimationFrame(animate);cloud.rotation.y=rotY;cloud.rotation.x=rotX;edges.rotation.y=rotY;edges.rotation.x=rotX;renderer.render(scene,camera)}animate();
+ new ResizeObserver(()=>{const w=host.clientWidth;camera.aspect=w/360;camera.updateProjectionMatrix();renderer.setSize(w,360)}).observe(host);
+} catch(e) {
+ const s=document.getElementById('rgb3dStatus'); if(s)s.textContent='3D 模块未能加载（可能是网络或 WebGL 限制）。不影响本教材：请继续使用下方 RGB 分量交互实验。';
+}
+</script>\n</body></html>
