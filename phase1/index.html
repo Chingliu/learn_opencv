@@ -203,6 +203,7 @@ cv::Mat roiCopy = roi.clone(); // 独立副本</code></pre>
 <h3>9.1 imread：把文件解码成 Mat</h3><pre><code>cv::Mat image = cv::imread("input.jpg", cv::IMREAD_COLOR);
 if (image.empty()) {
     std::cerr << "无法读取：请检查路径、权限和文件格式\n";
+    return 1;
 }</code></pre>
 <p>常用标志：<code>IMREAD_COLOR</code> 读取彩色图（通常 BGR）；<code>IMREAD_GRAYSCALE</code> 读取灰度图；<code>IMREAD_UNCHANGED</code> 尽量保留原始通道/位深（例如 alpha 通道）。</p>
 <h3>9.2 imwrite：把 Mat 编码保存到文件</h3><pre><code>if (!cv::imwrite("output.png", image)) {
