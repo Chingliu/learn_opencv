@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灰度化、直方图与对比度增强 · OpenCV 第二阶段</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(920px,calc(100% - 36px));margin:auto}nav{padding:16px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px}
+header{padding:42px 0 24px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(30px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
+section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}.lab-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.lab-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#dce9fb}.lab-controls input{accent-color:var(--cyan)}.lab-controls select,.lab-controls button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px}.lab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lab-grid figure{margin:0;min-width:0}.lab-grid figcaption{font-size:13px;color:var(--muted);margin-bottom:6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:8px}.lab-status{color:var(--cyan);font-size:14px}@media(max-width:650px){.lab-grid{grid-template-columns:1fr}}
+</style></head>
+<body><nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<header class="wrap"><div class="eyebrow">01 · INTENSITY & CONTRAST</div><h1>灰度化、直方图与对比度增强</h1><p>监控画面发灰、夜间照片太暗、零件细节不清楚。第一步不是立刻套增强算法，而是先判断：图像的亮度分布到底出了什么问题？</p></header>
+<main class="wrap">
+<section><h2>1. 真实场景：先诊断，不要急着增强</h2><p>假设一张 8-bit 灰度图中，大多数像素集中在 40～90。它并不是没有像素，而是只使用了 0～255 中的一小段亮度范围，所以看起来容易发灰。</p><p>但如果图像已经过曝，大片像素都变成 255，原本的细节已经被剪掉。任何增强算法都不能凭空恢复这些信息。</p></section>
+<section><h2>2. 场景选择：你究竟想解决什么问题？</h2><table><tr><th>现象 / 目标</th><th>优先考虑</th><th>原因与边界</th></tr><tr><td>只需要明暗结构，不需要颜色</td><td>灰度化</td><td>减少通道，便于后续处理；但会丢失颜色差异。</td></tr><tr><td>想知道亮度集中在哪些范围</td><td>直方图</td><td>用于诊断，不直接修改图像。</td></tr><tr><td>整体亮度范围偏窄</td><td>线性对比度拉伸</td><td>扩展指定区间；可能同时放大噪声。</td></tr><tr><td>不同位置光照差异很大</td><td>CLAHE</td><td>局部均衡并限制增强幅度；可能产生局部噪声或块状感。</td></tr></table><p class="callout"><strong>与降噪的边界：</strong>对比度增强改变灰度值的分布，让已有差异更容易观察；它不负责识别并去除噪声，反而可能把噪点一起放大。若主要问题是随机颗粒或脉冲噪声，先评估第二篇的滤波方法，再决定是否需要增强。这里的“亮度”主要指 8-bit 灰度值/像素强度，不等同于经过标定的物理亮度测量。</p></section>
+<section><h2>3. 白话直觉与正式原理</h2><p>灰度化像是把彩色照片换成一张黑白照片，每个像素只保留一个亮度近似值。对 OpenCV 常见 BGR 输入，灰度值可近似理解为 Y = 0.114B + 0.587G + 0.299R。</p><p>直方图 h(k) 统计灰度值为 k 的像素数量。它告诉我们“像素都挤在哪些亮度档位”，但本身不会改变图像。</p><h3>线性拉伸的具体计算</h3><p>I' = (I-a) × 255 / (b-a)。例如 a=40、b=90，输入 I=65 时，输出约为 128。实现时还要把结果限制在 [0,255]，并处理 b≤a 的情况。</p><h3>全局均衡化与 CLAHE</h3><p>全局直方图均衡化根据累计分布重新分配灰度值，目标是改善整体对比度，不保证结果一定更自然。CLAHE 把图像分成局部区域做均衡，并限制对比度增强幅度，适合比较明显的局部光照差异。</p></section>
+<section><h2>4. 动手实验：像素范围改变后，直方图发生了什么？</h2>
+<p>下面的合成灰度图把大部分像素集中在较窄的亮度区间。选择处理方式，或拖动线性拉伸的上下界，观察图像和直方图如何同步变化。直方图只统计像素数量；处理方法才会改变像素值。</p>
+<div class="lab-controls">
+<label for="contrastMode">处理方式 <select id="contrastMode"><option value="original">不处理</option><option value="linear" selected>线性对比度拉伸</option><option value="equalize">全局直方图均衡化</option></select></label>
+<label for="contrastA">输入下界 a <input id="contrastA" type="range" min="10" max="75" value="40"><output id="contrastAValue">40</output></label>
+<label for="contrastB">输入上界 b <input id="contrastB" type="range" min="65" max="150" value="90"><output id="contrastBValue">90</output></label>
+<button id="contrastReset" type="button">重置</button>
+</div>
+<div class="lab-grid">
+<figure><figcaption>输入灰度图（256 × 72）</figcaption><canvas id="intensityInput" width="512" height="144"></canvas></figure>
+<figure><figcaption>处理后图像</figcaption><canvas id="intensityOutput" width="512" height="144"></canvas></figure>
+<figure><figcaption>输入直方图（横轴 0–255，纵轴像素数量）</figcaption><canvas id="histInput" width="512" height="180"></canvas></figure>
+<figure><figcaption>输出直方图</figcaption><canvas id="histOutput" width="512" height="180"></canvas></figure>
+</div>
+<p id="intensityStatus" class="lab-status" aria-live="polite">正在生成直方图实验。</p>
+<p class="note">这是可重复生成的教学图像，不是实拍数据。线性拉伸会把 [a,b] 映射到 [0,255]，区间外的值分别截到 0 和 255；均衡化依据累计直方图重新映射灰度。</p></section>
+<section><h2>5. C++ / OpenCV 实践</h2><pre>#include &lt;opencv2/opencv.hpp&gt;
+
+int main() {
+    cv::Mat src = cv::imread("input.jpg");
+    if (src.empty()) return 1;
+
+    cv::Mat gray, equalized, stretched, claheResult;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+
+    // 统计 256 个灰度档位的像素数量；hist 为 CV_32F
+    const int channels[] = {0};
+    const int histSize[] = {256};
+    const float range[] = {0.0f, 256.0f};
+    const float* ranges[] = {range};
+    cv::Mat hist;
+    cv::calcHist(&amp;gray, 1, channels, cv::Mat(),
+                 hist, 1, histSize, ranges, true, false);
+
+    // 线性拉伸：把 [low, high] 映射到 [0,255]
+    const double low = 40.0, high = 90.0;
+    if (high &gt; low) {
+        const double alpha = 255.0 / (high - low);
+        const double beta = -low * alpha;
+        gray.convertTo(stretched, CV_8U, alpha, beta);
+    }
+
+    // 全局直方图均衡化；输入必须是 8-bit 单通道图像
+    cv::equalizeHist(gray, equalized);
+
+    // CLAHE：局部均衡并限制对比度增强幅度
+    cv::Ptr&lt;cv::CLAHE&gt; clahe =
+        cv::createCLAHE(2.0, cv::Size(8, 8));
+    clahe-&gt;apply(gray, claheResult);
+
+    cv::imwrite("gray.png", gray);
+    cv::imwrite("stretched.png", stretched);
+    cv::imwrite("equalized.png", equalized);
+    cv::imwrite("clahe.png", claheResult);
+    return 0;
+}</pre><p>输入是 8-bit BGR 彩色图；灰度化后得到单通道 8-bit 图像。<code>calcHist()</code> 输出 256 档统计结果，不会修改原图；<code>convertTo()</code> 按线性系数缩放并对 8-bit 结果饱和截断；<code>equalizeHist()</code> 做全局均衡；<code>createCLAHE()</code> 创建局部自适应均衡器。把四种输出并排比较，确认增强是否改善了目标细节，而不是只让画面更“鲜艳”。</p></section>
+<section><h2>6. 常见误区与失败边界</h2><p>灰度化会丢失颜色差异：红色物体和绿色背景可能变成相近灰度。全局均衡化只看整幅图，无法同时照顾强烈不同的局部光照，还可能放大噪声。增强不会恢复过曝剪裁或欠曝淹没的信息。</p><p>工程验证时，至少准备正常曝光、整体偏暗、局部阴影、过曝四类图片。记录每种方法的输入、参数和输出，观察目标细节是否更容易识别，而不只是画面是否更“鲜艳”。</p></section>
+<section><h2>7. 理解检查</h2><p><strong>问题：</strong>夜间道路图像中路灯附近很亮、远处很暗。你想增强远处行人的局部细节，应该优先比较全局均衡化还是 CLAHE？为什么？</p><p><strong>参考思路：</strong>先看局部亮度分布。若整幅图的亮度范围都窄，可比较全局方法；若不同区域光照差异明显，CLAHE 更值得尝试。但它也可能增强暗部噪声，必须观察行人区域和背景的副作用。</p></section>
+</main><script>
+(function(){
+  var W=256,H=72,source=new Uint8Array(W*H);
+  var input=document.getElementById('intensityInput'),output=document.getElementById('intensityOutput');
+  var histIn=document.getElementById('histInput'),histOut=document.getElementById('histOutput');
+  function makeSource(){
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var v=42+((x*7+y*11+x*y*3)%48);
+      if(x>28&&x<92&&y>16&&y<56)v= Math.min(96,v+22);
+      if((x-176)*(x-176)+(y-35)*(y-35)<260)v=35+((x+y)%18);
+      if(y>62)v=88;
+      source[y*W+x]=v;
+    }
+  }
+  function drawImage(canvas,arr){
+    var ctx=canvas.getContext('2d'),im=ctx.createImageData(W,H);
+    for(var i=0;i<arr.length;i++){var p=i*4,v=arr[i];im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}
+    var tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;tmp.getContext('2d').putImageData(im,0,0);
+    ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(tmp,0,0,canvas.width,canvas.height);
+  }
+  function histogram(arr){
+    var h=new Uint32Array(256);for(var i=0;i<arr.length;i++)h[arr[i]]++;
+    return h;
+  }
+  function drawHist(canvas,hist){
+    var ctx=canvas.getContext('2d'),w=canvas.width,hh=canvas.height,max=1;
+    for(var i=0;i<256;i++)if(hist[i]>max)max=hist[i];
+    ctx.clearRect(0,0,w,hh);ctx.strokeStyle='#67d5d0';ctx.lineWidth=1;
+    for(var x=0;x<256;x++){var bar=Math.round(hist[x]/max*(hh-22));ctx.beginPath();ctx.moveTo(x*2,hh-16);ctx.lineTo(x*2,hh-16-bar);ctx.stroke();}
+    ctx.fillStyle='#a5b5ca';ctx.font='11px sans-serif';ctx.fillText('0',2,hh-2);ctx.fillText('128',250,hh-2);ctx.fillText('255',w-28,hh-2);
+  }
+  function render(){
+    var mode=document.getElementById('contrastMode').value,a=Number(document.getElementById('contrastA').value),b=Number(document.getElementById('contrastB').value);
+    document.getElementById('contrastAValue').textContent=a;document.getElementById('contrastBValue').textContent=b;
+    var out=new Uint8Array(source.length),map=new Uint8Array(256);
+    if(mode==='equalize'){
+      var h=histogram(source),cdf=new Uint32Array(256),sum=0,first=0;
+      for(var i=0;i<256;i++){sum+=h[i];cdf[i]=sum;if(!first&&sum)first=sum;}
+      var denom=source.length-first;
+      for(var j=0;j<256;j++)map[j]=denom>0?Math.max(0,Math.min(255,Math.round((cdf[j]-first)*255/denom))):j;
+    }else if(mode==='linear'&&b>a){
+      for(var k=0;k<256;k++)map[k]=Math.max(0,Math.min(255,Math.round((k-a)*255/(b-a))));
+    }else{for(var z=0;z<256;z++)map[z]=z;}
+    for(var n=0;n<source.length;n++)out[n]=map[source[n]];
+    drawImage(input,source);drawImage(output,out);drawHist(histIn,histogram(source));drawHist(histOut,histogram(out));
+    var changed=0;for(var q=0;q<out.length;q++)if(out[q]!==source[q])changed++;
+    var msg=mode==='linear'?(b<=a?'上下界必须满足 b > a。':'线性拉伸：['+a+','+b+'] 映射到 [0,255]，区间外截断。'):mode==='equalize'?'全局均衡化：依据累计直方图映射灰度，可能同时增强噪声。':'原始图像：没有改变像素值。';
+    document.getElementById('intensityStatus').textContent=msg+' 本次改变 '+changed+' / '+source.length+' 个像素。';
+  }
+  makeSource();
+  ['contrastMode','contrastA','contrastB'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
+  document.getElementById('contrastReset').addEventListener('click',function(){document.getElementById('contrastMode').value='linear';document.getElementById('contrastA').value=40;document.getElementById('contrastB').value=90;render();});
+  render();
+})();
+</script></body></html>
