@@ -42,7 +42,7 @@ details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12p
 <p>下方是合成边缘图，包含两段共线的斜线、一条横线、一段圆弧和少量噪声点。左图是边缘证据；中图叠加霍夫直线检测结果；右图显示固定半径条件下的圆心投票结果。调整阈值，观察“票数门槛”如何影响检测数量。</p>
 <div class="controls">
 <label for="lineThreshold">直线投票阈值 <input id="lineThreshold" type="range" min="12" max="65" value="28"><output id="lineThresholdValue">28</output></label>
-<label for="circleThreshold">圆心投票阈值 <input id="circleThreshold" type="range" min="5" max="32" value="13"><output id="circleThresholdValue">13</output></label>
+<label for="circleThreshold">圆心投票阈值 <input id="circleThreshold" type="range" min="10" max="180" value="50"><output id="circleThresholdValue">50</output></label>
 <label for="demoRadius">假设圆半径 <input id="demoRadius" type="range" min="12" max="48" value="29"><output id="demoRadiusValue">29 px</output></label>
 <button id="houghReset" type="button">恢复默认参数</button>
 </div>
@@ -261,7 +261,7 @@ int main() {
     document.getElementById('houghStatus').textContent='当前阈值下得到 '+lines.peaks.length+' 条直线候选、'+circles.length+' 个固定半径圆候选。阈值越高，候选通常越少；没有候选不代表图中绝对没有几何结构。';
   }
   ['lineThreshold','circleThreshold','demoRadius'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
-  document.getElementById('houghReset').addEventListener('click',function(){document.getElementById('lineThreshold').value=28;document.getElementById('circleThreshold').value=13;document.getElementById('demoRadius').value=29;render();});
+  document.getElementById('houghReset').addEventListener('click',function(){document.getElementById('lineThreshold').value=28;document.getElementById('circleThreshold').value=50;document.getElementById('demoRadius').value=29;render();});
   makeEdges();render();
 })();
 </script>
