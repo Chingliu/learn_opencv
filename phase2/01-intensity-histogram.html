@@ -38,14 +38,40 @@ int main() {
     cv::Mat src = cv::imread("input.jpg");
     if (src.empty()) return 1;
 
-    cv::Mat gray, equalized;
+    cv::Mat gray, equalized, stretched, claheResult;
     cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+
+    // 统计 256 个灰度档位的像素数量；hist 为 CV_32F
+    const int channels[] = {0};
+    const int histSize[] = {256};
+    const float range[] = {0.0f, 256.0f};
+    const float* ranges[] = {range};
+    cv::Mat hist;
+    cv::calcHist(&amp;gray, 1, channels, cv::Mat(),
+                 hist, 1, histSize, ranges, true, false);
+
+    // 线性拉伸：把 [low, high] 映射到 [0,255]
+    const double low = 40.0, high = 90.0;
+    if (high &gt; low) {
+        const double alpha = 255.0 / (high - low);
+        const double beta = -low * alpha;
+        gray.convertTo(stretched, CV_8U, alpha, beta);
+    }
+
+    // 全局直方图均衡化；输入必须是 8-bit 单通道图像
     cv::equalizeHist(gray, equalized);
 
+    // CLAHE：局部均衡并限制对比度增强幅度
+    cv::Ptr&lt;cv::CLAHE&gt; clahe =
+        cv::createCLAHE(2.0, cv::Size(8, 8));
+    clahe-&gt;apply(gray, claheResult);
+
     cv::imwrite("gray.png", gray);
+    cv::imwrite("stretched.png", stretched);
     cv::imwrite("equalized.png", equalized);
+    cv::imwrite("clahe.png", claheResult);
     return 0;
-}</pre><p>输入是 8-bit BGR 彩色图；灰度化后得到单通道 8-bit 图像。equalizeHist 的输入应是单通道 8-bit 图像。请把原图、灰度图和均衡化结果并排观察，不要只看最终结果。</p></section>
+}</pre><p>输入是 8-bit BGR 彩色图；灰度化后得到单通道 8-bit 图像。<code>calcHist()</code> 输出 256 档统计结果，不会修改原图；<code>convertTo()</code> 按线性系数缩放并对 8-bit 结果饱和截断；<code>equalizeHist()</code> 做全局均衡；<code>createCLAHE()</code> 创建局部自适应均衡器。把四种输出并排比较，确认增强是否改善了目标细节，而不是只让画面更“鲜艳”。</p></section>
 <section><h2>6. 常见误区与失败边界</h2><p>灰度化会丢失颜色差异：红色物体和绿色背景可能变成相近灰度。全局均衡化只看整幅图，无法同时照顾强烈不同的局部光照，还可能放大噪声。增强不会恢复过曝剪裁或欠曝淹没的信息。</p><p>工程验证时，至少准备正常曝光、整体偏暗、局部阴影、过曝四类图片。记录每种方法的输入、参数和输出，观察目标细节是否更容易识别，而不只是画面是否更“鲜艳”。</p></section>
 <section><h2>7. 理解检查</h2><p><strong>问题：</strong>夜间道路图像中路灯附近很亮、远处很暗。你想增强远处行人的局部细节，应该优先比较全局均衡化还是 CLAHE？为什么？</p><p><strong>参考思路：</strong>先看局部亮度分布。若整幅图的亮度范围都窄，可比较全局方法；若不同区域光照差异明显，CLAHE 更值得尝试。但它也可能增强暗部噪声，必须观察行人区域和背景的副作用。</p></section>
 </main><script>
