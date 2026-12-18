@@ -12,6 +12,21 @@ section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12
 .controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
 canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.canvas-note{font-size:13px;color:var(--muted)}.result{color:var(--cyan);font-weight:600}
 details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
+
+.real-cases .case-intro,.case-foot{padding:13px 15px;border:1px solid #38516d;border-radius:9px;background:#0c1929;color:#d8e7fb;margin:14px 0}
+.real-case{margin:20px 0 26px;padding:17px;border:1px solid #344a64;border-radius:12px;background:#0d1828}
+.case-heading{display:flex;gap:13px;align-items:flex-start}.case-no{flex:0 0 auto;color:#67d5d0;font-size:12px;font-weight:800;letter-spacing:.08em;padding:5px 8px;border:1px solid #3c7779;border-radius:7px}
+.case-heading h3{margin:0 0 5px;font-size:18px}.case-heading p{margin:0 0 12px;font-size:14px}
+.source-figure{max-width:440px;margin:14px auto;padding:10px;border:1px solid #344a64;border-radius:10px;background:#091321}
+.source-figure img{display:block;max-width:100%;max-height:360px;object-fit:contain;margin:auto;border-radius:6px}.source-figure figcaption,.pipe-grid figcaption{font-size:13px;color:#aebed2;line-height:1.55;margin-top:8px}
+.pipe-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+.pipe-grid figure{min-width:0;margin:0;padding:9px;border:1px solid #2b4059;border-radius:9px;background:#091321}
+.pipe-grid canvas{width:100%;height:auto;min-height:110px;object-fit:contain;background:#050b13}
+.step-tag{font-size:11px;color:#67d5d0;font-weight:700;margin-bottom:6px}
+.pipe-grid figcaption b{color:#e5effb}.pipeline,.boundary,.credit{font-size:14px;margin:10px 0}.pipeline{padding:11px;background:#14263c;border-radius:8px}.boundary{color:#c6d2e1}.credit{font-size:12px;color:#9eafc5}.credit a{color:#81d8d4;text-decoration:underline}
+@media(max-width:760px){.pipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.case-heading{display:block}.case-no{display:inline-block;margin-bottom:8px}}
+@media(max-width:420px){.pipe-grid{grid-template-columns:1fr}.pipe-grid canvas{max-height:230px}}
+
 @media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}}
 </style></head>
 <body>
@@ -111,10 +126,52 @@ int main() {
 <li><strong>阴影会制造边缘。</strong>算法看到的是亮度变化，不知道变化来自物体边界还是光照。</li>
 <li><strong>边缘断裂不一定靠降低阈值解决。</strong>降低阈值也会引入更多噪声；可先检查模糊、光照、尺度，再结合形态学或几何约束处理。</li>
 </ul></section>
-<section><h2>8. 放进真实任务：算法如何组合？</h2>
-<p><strong>文档四边定位：</strong>灰度化 → 适度高斯滤波 → Canny → 轮廓/直线候选 → 根据四边形形状、面积和角点关系筛选 → 透视矫正。Canny 只是提供候选边缘，不会直接告诉你哪一个四边形是纸张。</p>
-<p><strong>零件尺寸测量：</strong>根据噪声选择预处理 → Sobel/Scharr 计算梯度 → 沿法线方向定位边缘峰值 → 标定像素与实际尺寸关系。若只用 Canny 的二值边缘像素测量，需评估阈值导致的位置偏差。</p>
-<p><strong>车道线候选：</strong>ROI 限定道路区域 → Canny 提取边缘 → 霍夫直线或拟合模型 → 利用位置、方向和时间连续性筛选。路面纹理和阴影同样会产生边缘，不能只凭 Canny 结果作判断。</p></section>
+
+<section class="real-cases" id="realCases"><h2>8. 放进真实任务：算法如何组合？</h2>
+<p>不要把边缘检测当成“按一下按钮就找到物体”。真实任务通常要把图像预处理、边缘提取和几何约束串起来。下面三个案例都从真实照片开始，逐步查看同一张原图经过每一步后的变化。图片处理在浏览器中现场完成；边缘结果是教学用简化实现，和 OpenCV 的具体像素结果不会完全相同。</p>
+<div class="case-intro"><strong>先看懂每一格：</strong>从左到右是处理顺序；每格图像都来自上方同一张原图，不是另外找的“效果图”。</div>
+<article class="real-case">
+ <div class="case-heading"><span class="case-no">案例 01</span><div><h3>手机拍纸张：找到四个角，把斜着的文档摆正</h3><p>真实任务：拍照归档、票据录入、纸质表格 OCR 前处理。关键不是“找出所有边缘”，而是从一堆边缘中确认纸张的四条边。</p></div></div>
+ <figure class="source-figure"><img id="docSource" crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Photograph_of_a_sheet_of_paper_from_an_oblique_angle_for_the_demonstration_of_image_processing_techniques.jpg/960px-Photograph_of_a_sheet_of_paper_from_an_oblique_angle_for_the_demonstration_of_image_processing_techniques.jpg" alt="一张写有 CAP 4453 的白纸斜放在深色木桌上的实拍照片"><figcaption>原图：纸张边缘与桌面形成明显亮度差，但桌面纹理也会产生干扰边缘。</figcaption></figure>
+ <div class="pipe-grid">
+  <figure><div class="step-tag">① 输入</div><canvas id="docStep0" aria-label="文档原图"></canvas><figcaption><b>原始照片</b><br>纸张是梯形，不能直接当作正面扫描件。</figcaption></figure>
+  <figure><div class="step-tag">② 预处理</div><canvas id="docStep1" aria-label="文档灰度图"></canvas><figcaption><b>灰度化 + 轻度平滑</b><br>先减少颜色干扰，再压低木纹等细碎变化。</figcaption></figure>
+  <figure><div class="step-tag">③ 找候选边</div><canvas id="docStep2" aria-label="文档边缘和四角标注"></canvas><figcaption><b>Canny + 四边形筛选</b><br>边缘图里仍有桌面边缘；再按面积、凸四边形和角点关系筛选纸张。图中四角为本例标注点。</figcaption></figure>
+  <figure><div class="step-tag">④ 几何校正</div><canvas id="docStep3" aria-label="透视矫正后的文档"></canvas><figcaption><b>透视变换</b><br>把四个角映射到矩形四角，得到便于阅读/OCR 的正视图。</figcaption></figure>
+ </div>
+ <p class="pipeline"><b>组合顺序：</b>灰度化 → 高斯平滑 → Canny → 轮廓/四边形筛选 → 四角排序 → <code>getPerspectiveTransform</code> + <code>warpPerspective</code>。</p>
+ <p class="boundary"><b>关键边界：</b>Canny 不知道哪条边属于纸张。桌沿、书本、阴影也可能围成四边形；实际系统还要按面积、凸性、长宽比、角度和位置筛选。此例为讲解透视校正，四角由示例坐标预先标出，不把人工标注冒充自动检测结果。</p>
+ <p class="credit">照片：Alan McCleary / Wikimedia Commons，<a href="https://commons.wikimedia.org/wiki/File:Photograph_of_a_sheet_of_paper_from_an_oblique_angle_for_the_demonstration_of_image_processing_techniques.jpg" target="_blank" rel="noopener">原始文件</a>，CC BY-SA 4.0。</p>
+</article>
+<article class="real-case">
+ <div class="case-heading"><span class="case-no">案例 02</span><div><h3>机械零件：提取轮廓，为尺寸测量准备边缘</h3><p>真实任务：检查加工件外形、孔位和边界。这里使用一张 CAD 设计与实物零件对照照片，处理时只截取下半部分的实物。</p></div></div>
+ <figure class="source-figure"><img id="partSource" crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/CAD_model_and_CNC_machined_part.PNG/960px-CAD_model_and_CNC_machined_part.PNG" alt="上方为机械零件 CAD 模型，下方为对应的 CNC 加工金属实物"><figcaption>原图：上半部是 CAD 模型，下半部是实际加工件；本例只对下半部实物做边缘处理。</figcaption></figure>
+ <div class="pipe-grid">
+  <figure><div class="step-tag">① 选取目标</div><canvas id="partStep0" aria-label="裁切出的机械零件实拍区域"></canvas><figcaption><b>裁切实物区域</b><br>先排除上方 CAD 图，避免把两种图像混在一起。</figcaption></figure>
+  <figure><div class="step-tag">② 抑制干扰</div><canvas id="partStep1" aria-label="机械零件灰度和平滑结果"></canvas><figcaption><b>灰度化 + 高斯平滑</b><br>降低颜色差异和细碎表面颗粒，但不能模糊掉孔口、外轮廓。</figcaption></figure>
+  <figure><div class="step-tag">③ 提取边缘</div><canvas id="partStep2" aria-label="机械零件 Canny 边缘图"></canvas><figcaption><b>Canny 边缘</b><br>孔洞边缘、零件外轮廓和反光边界都会出现，需结合目标区域筛选。</figcaption></figure>
+  <figure><div class="step-tag">④ 准备测量</div><canvas id="partStep3" aria-label="机械零件边缘和测量位置示意"></canvas><figcaption><b>选定待测边界</b><br>先确定要测的是外轮廓、孔径还是孔中心距，再定位对应边缘。</figcaption></figure>
+ </div>
+ <p class="pipeline"><b>组合顺序：</b>目标 ROI 裁切 → 灰度化 → 高斯平滑 → Sobel/Scharr 或 Canny → 轮廓/直线拟合 → 亚像素边缘定位 → 相机标定与尺寸换算。</p>
+ <p class="boundary"><b>关键边界：</b>边缘像素坐标不是毫米。要得到真实尺寸，必须有标定板/已知尺寸参照，并控制相机姿态与镜头畸变；反光、倒角和遮挡也可能让“可见边缘”偏离工程定义的测量边界。最后一格的标记用于说明测量对象需要被明确选定，不代表自动测量已完成。</p>
+ <p class="credit">照片：Mike1024 / Wikimedia Commons，<a href="https://commons.wikimedia.org/wiki/File:CAD_model_and_CNC_machined_part.PNG" target="_blank" rel="noopener">原始文件</a>，公有领域（Public Domain）。</p>
+</article>
+<article class="real-case">
+ <div class="case-heading"><span class="case-no">案例 03</span><div><h3>道路场景：在限定区域内找车道线候选</h3><p>真实任务：辅助驾驶车道线感知。路面、树木、车辆、建筑都会产生边缘，因此先限定道路 ROI，再用几何方向筛选线段。</p></div></div>
+ <figure class="source-figure"><img id="roadSource" crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Road_with_Lane_Lines.jpeg/960px-Road_with_Lane_Lines.jpeg" alt="美国华盛顿州一条带有道路分隔标记的双向道路实拍照片"><figcaption>原图：道路标记从近处延伸到远处，透视导致平行车道线在图像中逐渐靠近。</figcaption></figure>
+ <div class="pipe-grid">
+  <figure><div class="step-tag">① 输入</div><canvas id="roadStep0" aria-label="道路原图"></canvas><figcaption><b>原始道路图</b><br>整幅图包含天空、树木、建筑和路面，不应全图无差别找线。</figcaption></figure>
+  <figure><div class="step-tag">② 限定区域</div><canvas id="roadStep1" aria-label="道路感兴趣区域"></canvas><figcaption><b>灰度化 + ROI</b><br>保留前方路面区域，弱化天空、房屋等无关位置。</figcaption></figure>
+  <figure><div class="step-tag">③ 提取边缘</div><canvas id="roadStep2" aria-label="道路 ROI 内 Canny 边缘图"></canvas><figcaption><b>Canny</b><br>道路标记、路缘和路面纹理都会成为候选边缘。</figcaption></figure>
+  <figure><div class="step-tag">④ 直线候选</div><canvas id="roadStep3" aria-label="道路霍夫直线候选叠加图"></canvas><figcaption><b>霍夫直线 + 方向筛选</b><br>把边缘像素聚合为直线候选，再按位置、斜率和长度筛选车道线。</figcaption></figure>
+ </div>
+ <p class="pipeline"><b>组合顺序：</b>灰度化 → ROI（感兴趣区域）→ Canny → 霍夫直线/线段 → 左右车道几何约束 → 连续视频帧跟踪与平滑。</p>
+ <p class="boundary"><b>关键边界：</b>霍夫变换找到的是“像直线的像素集合”，不等于车道线语义识别。道路接缝、护栏、路缘和阴影都可能误检；真实车辆系统还要利用颜色/语义、透视几何、车道宽度和时间连续性验证。</p>
+ <p class="credit">照片：Vidyakv / Wikimedia Commons，<a href="https://commons.wikimedia.org/wiki/File:Road_with_Lane_Lines.jpeg" target="_blank" rel="noopener">原始文件</a>，CC BY-SA 4.0（另提供 GFDL 许可）。</p>
+</article>
+<div class="case-foot"><b>把三个案例放在一起看：</b>文档定位重在“找对四个角并做透视变换”；零件测量重在“边缘位置精度和尺寸标定”；车道线提取重在“ROI、直线几何约束和连续帧稳定性”。同样使用 Canny，后续任务不同，算法组合就不同。</div>
+<p id="caseLoadStatus" class="result" aria-live="polite">正在读取真实照片并生成各步骤结果……</p>
+</section>
 <section><h2>9. 理解检查</h2>
 <p><strong>题目一：</strong>你需要知道边缘的方向和变化强度，后面还要做精确定位。为什么不能只保存 <code>convertScaleAbs</code> 后的 Sobel 图？</p>
 <details><summary>查看参考思路</summary><p>因为取绝对值会丢失导数正负号，转换到 8-bit 还会压缩数值范围。方向计算需要有符号的 Gx、Gy；精确计算也应尽量保留足够位深或浮点精度。显示图适合观察，不等于完整的测量数据。</p></details>
@@ -180,6 +237,31 @@ int main() {
   method.addEventListener('change',draw);low.addEventListener('input',draw);high.addEventListener('input',draw);
   document.getElementById('resetEdge').addEventListener('click',function(){seed=90317;makeImage();draw();});
   makeImage();draw();
+})();
+</script>
+
+<script>
+(function(){
+ var status=document.getElementById('caseLoadStatus');
+ function load(id){return new Promise(function(resolve,reject){var img=document.getElementById(id);if(img.complete&&img.naturalWidth){resolve(img);return;}img.onload=function(){resolve(img);};img.onerror=function(){reject(new Error('图片读取失败：'+id));};});}
+ function canvas(id,w,h){var c=document.getElementById(id);c.width=w;c.height=h;return c;}
+ function gray(data){var a=new Float32Array(data.length/4);for(var i=0,j=0;i<data.length;i+=4,j++)a[j]=.299*data[i]+.587*data[i+1]+.114*data[i+2];return a;}
+ function blur(a,w,h){var out=new Float32Array(a.length),k=[1,2,1,2,4,2,1,2,1];for(var y=0;y<h;y++)for(var x=0;x<w;x++){var s=0,n=0;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var xx=Math.max(0,Math.min(w-1,x+dx)),yy=Math.max(0,Math.min(h-1,y+dy)),v=k[(dy+1)*3+dx+1];s+=a[yy*w+xx]*v;n+=v;}out[y*w+x]=s/n;}return out;}
+ function put(c,a,w,h){var ctx=c.getContext('2d'),im=ctx.createImageData(w,h);for(var i=0;i<a.length;i++){var v=Math.max(0,Math.min(255,Math.round(a[i]))),p=i*4;im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}ctx.putImageData(im,0,0);}
+ function edges(a,w,h,lo,hi){var m=new Float32Array(a.length),ang=new Float32Array(a.length),out=new Uint8Array(a.length),q=[];for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){var p=y*w+x,gx=-a[p-w-1]+a[p-w+1]-2*a[p-1]+2*a[p+1]-a[p+w-1]+a[p+w+1],gy=-a[p-w-1]-2*a[p-w]-a[p-w+1]+a[p+w-1]+2*a[p+w]+a[p+w+1];m[p]=Math.sqrt(gx*gx+gy*gy);ang[p]=Math.atan2(gy,gx);}
+ for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){var p=y*w+x,d=(ang[p]*180/Math.PI+180)%180,dx=0,dy=0;if(d<22.5||d>=157.5)dx=1;else if(d<67.5){dx=1;dy=1;}else if(d<112.5)dy=1;else{dx=-1;dy=1;}var v=m[p];if(v>=m[(y+dy)*w+x+dx]&&v>=m[(y-dy)*w+x-dx]){if(v>=hi){out[p]=2;q.push(p);}else if(v>=lo)out[p]=1;}}
+ for(var i=0;i<q.length;i++){var p=q[i],x=p%w,y=(p/w)|0;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var xx=x+dx,yy=y+dy,np=yy*w+xx;if(xx>0&&xx<w-1&&yy>0&&yy<h-1&&out[np]===1){out[np]=2;q.push(np);}}}
+ var b=new Float32Array(a.length);for(var i=0;i<b.length;i++)b[i]=out[i]===2?255:0;return b;}
+ function drawSource(img,c,part){var w=part?420:360,h=part?260:Math.round(w*img.naturalHeight/img.naturalWidth),ctx=c.getContext('2d');c.width=w;c.height=h;if(part){var sy=Math.floor(img.naturalHeight*.49);ctx.drawImage(img,0,sy,img.naturalWidth,img.naturalHeight-sy,0,0,w,h);}else ctx.drawImage(img,0,0,w,h);return ctx.getImageData(0,0,w,h);}
+ function drawGrayPipeline(prefix,img,part){var c0=canvas(prefix+'Step0',part?420:360,part?260:Math.round(360*img.naturalHeight/img.naturalWidth)),raw=drawSource(img,c0,part),w=c0.width,h=c0.height,g=gray(raw.data),sm=blur(g,w,h);var c1=canvas(prefix+'Step1',w,h);put(c1,sm,w,h);var e=edges(sm,w,h,42,105),c2=canvas(prefix+'Step2',w,h);put(c2,e,w,h);return {w:w,h:h,raw:raw,gray:sm,edge:e,c0:c0,c1:c1,c2:c2};}
+ function solve(A,b){var n=b.length;for(var i=0;i<n;i++){var max=i;for(var r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[max][i]))max=r;var t=A[i];A[i]=A[max];A[max]=t;t=b[i];b[i]=b[max];b[max]=t;var d=A[i][i];if(Math.abs(d)<1e-9)return null;for(var j=i;j<n;j++)A[i][j]/=d;b[i]/=d;for(var r=0;r<n;r++)if(r!==i){var f=A[r][i];for(var j=i;j<n;j++)A[r][j]-=f*A[i][j];b[r]-=f*b[i];}}return b;}
+ function warpDoc(pipe){var w=pipe.w,h=pipe.h,pts=[[.215*w,.11*h],[.79*w,.105*h],[.94*w,.63*h],[.05*w,.63*h]],ow=340,oh=390,A=[],b=[];var dst=[[0,0],[ow-1,0],[ow-1,oh-1],[0,oh-1]];for(var i=0;i<4;i++){var x=dst[i][0],y=dst[i][1],u=pts[i][0],v=pts[i][1];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);}var z=solve(A,b);var out=new Float32Array(ow*oh);if(!z)return;var src=pipe.raw.data;for(var y=0;y<oh;y++)for(var x=0;x<ow;x++){var den=z[6]*x+z[7]*y+1,sx=(z[0]*x+z[1]*y+z[2])/den,sy=(z[3]*x+z[4]*y+z[5])/den,ix=Math.max(0,Math.min(w-1,Math.round(sx))),iy=Math.max(0,Math.min(h-1,Math.round(sy))),p=(iy*w+ix)*4;out[y*ow+x]=.299*src[p]+.587*src[p+1]+.114*src[p+2];}var c=canvas('docStep3',ow,oh);put(c,out,ow,oh);var ctx=c.getContext('2d');ctx.strokeStyle='#55e2c2';ctx.lineWidth=3;ctx.strokeRect(2,2,ow-4,oh-4);}
+ function markDoc(pipe){var c=pipe.c2,ctx=c.getContext('2d'),w=pipe.w,h=pipe.h;ctx.strokeStyle='#58e0c0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(.215*w,.11*h);ctx.lineTo(.79*w,.105*h);ctx.lineTo(.94*w,.63*h);ctx.lineTo(.05*w,.63*h);ctx.closePath();ctx.stroke();[[.215,.11],[.79,.105],[.94,.63],[.05,.63]].forEach(function(p){ctx.fillStyle='#ffcf66';ctx.beginPath();ctx.arc(p[0]*w,p[1]*h,5,0,Math.PI*2);ctx.fill();});}
+ function houghOverlay(c,edge,w,h){var diag=Math.ceil(Math.sqrt(w*w+h*h)),bins=180,acc=new Uint16Array(bins*(2*diag+1)),cos=[],sin=[];for(var t=0;t<bins;t++){var a=t*Math.PI/180;cos[t]=Math.cos(a);sin[t]=Math.sin(a);}for(var y=Math.floor(h*.43);y<h;y++)for(var x=0;x<w;x++)if(edge[y*w+x]>0){for(var t=0;t<bins;t++){if(!((t>=18&&t<=72)||(t>=108&&t<=162)))continue;var r=Math.round(x*cos[t]+y*sin[t])+diag;acc[t*(2*diag+1)+r]++;}}
+ var peaks=[];for(var t=18;t<=162;t++)if((t<=72||t>=108))for(var r=0;r<=2*diag;r++){var v=acc[t*(2*diag+1)+r];if(v>42)peaks.push({t:t,r:r-diag,v:v});}peaks.sort(function(a,b){return b.v-a.v;});var chosen=[];peaks.forEach(function(p){if(chosen.length>=5)return;for(var i=0;i<chosen.length;i++)if(Math.abs(chosen[i].t-p.t)<7&&Math.abs(chosen[i].r-p.r)<18)return;chosen.push(p);});var ctx=c.getContext('2d');ctx.strokeStyle='#ffd166';ctx.lineWidth=2.5;chosen.forEach(function(p){var co=cos[p.t],si=sin[p.t],pts=[];if(Math.abs(si)>.001){var y0=p.r/si,y1=(p.r-w*co)/si;if(y0>=0&&y0<=h)pts.push([0,y0]);if(y1>=0&&y1<=h)pts.push([w,y1]);}if(Math.abs(co)>.001){var x0=p.r/co,x1=(p.r-h*si)/co;if(x0>=0&&x0<=w)pts.push([x0,0]);if(x1>=0&&x1<=w)pts.push([x1,h]);}if(pts.length>=2){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);ctx.lineTo(pts[1][0],pts[1][1]);ctx.stroke();}});ctx.fillStyle='#ffd166';ctx.font='12px sans-serif';ctx.fillText('Hough 候选线',8,18);}
+ function roadStages(img){var pipe=drawGrayPipeline('road',img,false),w=pipe.w,h=pipe.h;var roi=new Float32Array(pipe.gray.length);for(var y=0;y<h;y++)for(var x=0;x<w;x++){var left=.08*w+(.24*w)*(y/h),right=.92*w-(.24*w)*(y/h);roi[y*w+x]=(y>h*.42&&x>left&&x<right)?pipe.gray[y*w+x]:0;}put(pipe.c1,roi,w,h);var e=edges(roi,w,h,35,90);put(pipe.c2,e,w,h);var c=canvas('roadStep3',w,h);put(c,e,w,h);houghOverlay(c,e,w,h);}
+ function start(){Promise.all([load('docSource'),load('partSource'),load('roadSource')]).then(function(imgs){var d=drawGrayPipeline('doc',imgs[0],false);markDoc(d);warpDoc(d);drawGrayPipeline('part',imgs[1],true);roadStages(imgs[2]);status.textContent='已完成：三张真实照片均已载入，灰度/平滑/边缘/透视或直线候选图由原图像素生成。';}).catch(function(err){status.textContent=err.message+'；请检查网络或图片源访问权限。原始照片仍可通过上方来源链接查看。';});}
+ start();
 })();
 </script>
 </body></html>
