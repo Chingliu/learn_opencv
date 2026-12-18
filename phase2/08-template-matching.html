@@ -25,7 +25,7 @@
 <label for="brightnessOffset">目标亮度偏移 <input id="brightnessOffset" type="range" min="-45" max="45" value="0"><output id="brightnessOffsetValue">0</output></label><button id="matchReset" type="button">恢复默认参数</button></div>
 <div class="labgrid"><figure><figcaption>① 搜索图像（框出通过门槛的候选）</figcaption><canvas id="searchCanvas" width="252" height="180"></canvas></figure><figure><figcaption>② 响应图（越亮表示越匹配）</figcaption><canvas id="responseCanvas" width="240" height="168"></canvas></figure></div>
 <div class="stats"><div class="stat"><b id="bestScore">—</b><span>最佳位置的原始分数</span></div><div class="stat"><b id="bestLocation">—</b><span>模板左上角坐标 (x, y)</span></div><div class="stat"><b id="candidateCount">—</b><span>抑制重复后的候选数</span></div></div>
-<p id="matchStatus" class="result" aria-live="polite">正在计算模板匹配响应图。</p><p class="note">实验在小型灰度合成图上逐位置计算三种归一化方法，候选框使用局部峰值和邻域抑制。它解释核心比较过程，不是 OpenCV 的逐位实现或性能基准。</p></section>
+<p id="matchStatus" class="result" aria-live="polite">正在计算模板匹配响应图。</p><p class="note">实验在小型灰度合成图上逐位置计算三种归一化方法，候选框使用局部峰值和邻域抑制。它解释核心比较过程，不是 OpenCV 的逐位实现或性能基准。 候选门槛使用便于观察的 0–100% 质量刻度：SQDIFF 用 1−分数，CCORR 用原始归一化分数，CCOEFF 将 [-1,1] 映射到 [0,1]；不同方法的同一百分比不代表相同的统计置信度。</p></section>
 <section><h2>4. 响应图是什么？坐标为什么容易弄错？</h2>
 <p>设搜索图像宽高为 <code>W × H</code>，模板宽高为 <code>w × h</code>。模板必须完整落在搜索图像内，左上角候选坐标范围为 <code>x=0…W-w</code>、<code>y=0…H-h</code>。因此响应图尺寸是：</p>
 <div class="formula">result.cols = W - w + 1；result.rows = H - h + 1</div>
@@ -174,7 +174,7 @@ while (true) {
     [[19,14],[56,38]].forEach(function(pos){for(var y=0;y<TH;y++)for(var x=0;x<TW;x++){var k=(pos[1]+y)*SW+pos[0]+x;search[k]=Math.max(0,Math.min(255,search[k]+offset));}});
     var RW=SW-TW+1,RH=SH-TH+1,res=new Float32Array(RW*RH),min=Infinity,max=-Infinity,minX=0,minY=0,maxX=0,maxY=0;
     for(var y=0;y<RH;y++)for(var x=0;x<RW;x++){var v=scoreAt(x,y,method),k=y*RW+x;res[k]=v;if(v<min){min=v;minX=x;minY=y;}if(v>max){max=v;maxX=x;maxY=y;}}
-    function quality(v){return method==='sqdiff'?Math.max(0,Math.min(1,1-v)):Math.max(0,Math.min(1,(v+1)/2));}
+    function quality(v){if(method==='sqdiff')return Math.max(0,Math.min(1,1-v));if(method==='ccorr')return Math.max(0,Math.min(1,v));return Math.max(0,Math.min(1,(v+1)/2));}
     var candidates=[];
     for(var yy=1;yy<RH-1;yy++)for(var xx=1;xx<RW-1;xx++){var v=res[yy*RW+xx],q=quality(v);if(q<threshold)continue;var peak=true;
       for(var dy=-1;dy<=1&&peak;dy++)for(var dx=-1;dx<=1;dx++){var other=res[(yy+dy)*RW+xx+dx];if((method==='sqdiff'&&other<v)||(method!=='sqdiff'&&other>v)){peak=false;break;}}
