@@ -268,7 +268,7 @@ int main() {
   }
   function isBoundary(x,y){
     var idx=y*W+x;if(!mask[idx])return false;
-    return !mask[idx-1]||!mask[idx+1]||!mask[idx-W]||!mask[idx+W];
+    return (x===0||!mask[idx-1])||(x===W-1||!mask[idx+1])||(y===0||!mask[idx-W])||(y===H-1||!mask[idx+W]);
   }
   function findHoleBoundary(){
     // 对背景做 4 邻接 flood fill；未从图像边缘到达的背景像素视为封闭孔洞
