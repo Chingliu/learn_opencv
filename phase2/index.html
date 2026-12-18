@@ -15,7 +15,7 @@ header{border-bottom:1px solid #ffffff18}.nav{height:62px;display:flex;align-ite
 .callout{margin:22px 0 0;padding:16px 18px;border:1px solid #35547c;border-radius:12px;background:#142640;color:#d9e7fb}
 h2{font-size:24px;margin:32px 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 54px}
 .card{display:block;min-width:0;padding:20px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,var(--surface),#101a2b);transition:.18s}.card:hover{border-color:#648bc1;transform:translateY(-2px)}
-.num{font-size:11px;color:var(--cyan);letter-spacing:.12em}.card h3{font-size:19px;margin:7px 0}.card p{font-size:14px;color:var(--muted);margin:0}.question{display:block;margin-top:13px;padding-top:12px;border-top:1px solid #ffffff14;color:#b9d0f0;font-size:13px}
+.num{font-size:11px;color:var(--cyan);letter-spacing:.12em}.card h3{font-size:19px;margin:7px 0}.card p{font-size:14px;color:var(--muted);margin:0}.question{display:block;margin-top:13px;padding-top:12px;border-top:1px solid #ffffff14;color:#b9d0f0;font-size:13px}.decision-guide{margin:0 0 44px}.decision-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.decision-item{padding:15px;border:1px solid var(--line);border-radius:10px;background:#101b2d}.decision-item b{display:block;color:var(--cyan);margin-bottom:5px}.decision-item p{margin:0;color:var(--muted);font-size:13px}.pipeline-note{margin-top:14px;padding:14px 16px;border-left:3px solid var(--cyan);background:#142640;color:#d9e7fb;font-size:14px}@media(max-width:650px){.decision-grid{grid-template-columns:1fr}}
 footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:22px 0 30px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.hero{padding:46px 0 28px}.nav{height:auto;min-height:60px;gap:12px;flex-wrap:wrap}}
 </style>
@@ -40,6 +40,16 @@ footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:
 <a class="card" href="./07-hough.html"><span class="num">07 · GEOMETRIC PRIMITIVES</span><h3>霍夫直线与圆检测</h3><p>当图像里有规则直线或圆形结构时，怎样从边缘点中找出它们？</p><span class="question">先判断：目标是否能用直线/圆这样的参数模型描述？ →</span></a>
 <a class="card" href="./08-template-matching.html"><span class="num">08 · TEMPLATE SEARCH</span><h3>模板匹配</h3><p>已知一个小图案时，怎样在大图中搜索它的位置？有哪些变化会让它失效？</p><span class="question">先判断：目标外观是否足够固定，尺度和角度是否变化？ →</span></a>
 </div>
+<section class="decision-guide">
+<h2>先分清相邻算法：你真正要解决的是什么？</h2>
+<div class="decision-grid">
+<article class="decision-item"><b>01 对比度增强 vs 02 降噪</b><p>直方图/增强改变或诊断灰度分布；滤波主要压制噪声。增强可能把噪声一起放大，降噪也可能抹掉细节。先看问题是“灰度范围不好”还是“像素异常波动”。</p></article>
+<article class="decision-item"><b>03 边缘检测 vs 04 阈值分割</b><p>边缘检测找亮度变化明显的位置；阈值分割按像素值把区域分成前景与背景。要边界线索看边缘；要完整区域掩膜看阈值。两者输出都可能是黑白图，但含义不同。</p></article>
+<article class="decision-item"><b>05 形态学 vs 06 连通域/轮廓</b><p>形态学按结构元素改变前景形状；连通域给相连区域编号并统计，轮廓描述边界几何。先清理掩膜可用形态学；要计数、测面积或周长，再分析连通域/轮廓。形态学不会理解并拆开粘连物体。</p></article>
+<article class="decision-item"><b>07 霍夫 vs 08 模板匹配</b><p>霍夫从边缘证据中寻找直线、圆等参数化几何模型；模板匹配在大图中寻找已知外观的小图案。规则几何结构优先评估霍夫；外观、尺寸、方向稳定的已知样本优先评估模板匹配。</p></article>
+</div>
+<div class="pipeline-note"><strong>不要把八篇误认为必须串联的八步流水线。</strong>常见组合可能是“降噪 → 阈值 → 形态学 → 连通域/轮廓”，也可能是“降噪 → Canny → 霍夫”，模板匹配则可能独立用于定位。先根据任务选择必要步骤，再用真实样本验证。</div>
+</section>
 </main>
 <footer><div class="wrap">learn_opencv · 第二阶段 · 以问题驱动算法选择，以实验验证判断。</div></footer>
 </body>
