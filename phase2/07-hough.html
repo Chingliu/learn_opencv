@@ -92,7 +92,7 @@ details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12p
 int main() {
     cv::Mat src = cv::imread("parts.png", cv::IMREAD_COLOR);
     if (src.empty()) {
-        std::cerr << "cannot open parts.png\\n";
+        std::cerr << "cannot open parts.png\n";
         return 1;
     }
 
@@ -154,7 +154,7 @@ int main() {
     cv::imwrite("hough_circles.png", circleView);
     std::cout << "lines=" << lines.size()
               << ", segments=" << segments.size()
-              << ", circles=" << circles.size() << "\\n";
+              << ", circles=" << circles.size() << "\n";
     return 0;
 }</pre>
 <p><strong>输入约定：</strong><code>parts.png</code> 是彩色 BGR 图。直线检测使用 Canny 输出的 8-bit 单通道边缘图；圆检测传入高斯平滑后的灰度图，由 <code>HoughCircles()</code> 内部执行梯度相关处理。示例参数是实验起点，不是适用于所有图片的固定值。</p>
