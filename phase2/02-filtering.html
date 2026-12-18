@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>滤波与降噪 · OpenCV 第二阶段</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(960px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(30px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
+section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
+.lab-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}.lab-controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.lab-controls input{accent-color:var(--cyan)}button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 12px;cursor:pointer}
+canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.canvas-note{font-size:13px;color:var(--muted)}.result{color:var(--cyan);font-weight:600}
+@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}}
+</style></head>
+<body>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<header class="wrap"><div class="eyebrow">02 · FILTERING & DENOISING</div><h1>滤波与降噪</h1><p>工业相机拍到的零件表面有随机亮点，夜间监控画面布满颗粒，手机照片在暗处显得粗糙。你想让后续算法看清目标，却不能把真正的边缘和纹理一起抹掉。滤波要解决的就是这个取舍。</p></header>
+<main class="wrap">
+<section><h2>1. 先从真实问题判断：噪声长什么样？</h2>
+<p>噪声不是一种统一的东西。把所有图片都交给同一个滤波器，就像不管衣服上是灰尘、油渍还是破洞，都只用水冲洗：有时有效，有时会把问题弄得更糟。</p>
+<p>先观察异常像素的形态、空间分布，以及你必须保留的细节。降噪的目标不是让图像看起来最平滑，而是让任务需要的信息更可靠。</p></section>
+<section><h2>2. 场景选择：什么现象优先尝试什么方法？</h2>
+<table><tr><th>图像现象 / 任务</th><th>候选方法</th><th>为什么考虑它</th><th>主要代价</th></tr>
+<tr><td>随机小颗粒，局部明暗起伏；可接受轻微模糊</td><td>均值滤波</td><td>邻域像素求平均，简单、快速</td><td>边缘和细纹理也会被平均掉</td></tr>
+<tr><td>传感器噪声较平滑，想降低高频波动</td><td>高斯滤波</td><td>中心像素权重大，远处像素权重小</td><td>仍会模糊边缘；不是专门针对脉冲噪声</td></tr>
+<tr><td>黑白随机点，少量像素突然变得极亮或极暗</td><td>中值滤波</td><td>用邻域中间值替代中心值，对孤立极端值不敏感</td><td>可能抹掉细小线条、尖角和小目标</td></tr>
+<tr><td>希望平滑颜色/亮度，同时尽量保留明显边缘</td><td>双边滤波</td><td>空间距离近且像素值相似的邻居权重更大</td><td>计算更贵；弱边缘仍可能被平滑</td></tr>
+</table>
+<p class="callout"><strong>选择顺序：</strong>先识别噪声类型，再确定必须保留的结构，最后在真实样本上比较。不要先背“哪个滤波器最好”。</p></section>
+<section><h2>3. 白话直觉：四种滤波器到底在做什么？</h2>
+<h3>均值滤波：邻居投票取平均</h3><p>把中心像素周围一个小方格里的数加起来，再除以像素个数。一个亮点会被周围正常值拉下来，但边缘两侧的像素也会互相“串味”。</p>
+<h3>高斯滤波：近邻说话声音更大</h3><p>它也看邻域，但不是每个邻居一票。离中心越近，通常权重越大。权重来自高斯函数，归一化后总和为 1，因此在理想内部区域不会凭空改变恒定亮度。</p>
+<h3>中值滤波：排队后取中间那个</h3><p>例如邻域像素是 [10, 11, 12, 13, 250]，平均值是 59.2，中值是 12。孤立的 250 不会把中值拖高，所以中值滤波常用于椒盐噪声。</p>
+<h3>双边滤波：远近和颜色都要相似</h3><p>它同时考虑空间距离和像素值差异。离得近但跨越强边缘的像素，可能因为亮度差太大而获得很小权重。它是“尽量保边”的平滑方法，不是保证边缘完全不变。</p>
+<p class="canvas-note">类比边界：这些“投票”描述的是邻域加权规则；真实计算发生在每个像素邻域上，边界处还涉及图像边界处理方式。</p></section>
+<section><h2>4. 动手实验：看同一张图在不同滤波下的变化</h2>
+<p>下面是浏览器生成的示意图：背景有灰度渐变，中央有一条黑白边界和一条细线，并叠加可调强度的随机噪声。它不是相机实拍数据，目的是让你观察平滑、保边和细节损失之间的关系。</p>
+<div class="lab-controls"><label for="noise">噪声强度 <input id="noise" type="range" min="0" max="100" value="35"><output id="noiseValue">35</output></label>
+<label for="method">滤波方法 <select id="method"><option value="none">不滤波</option><option value="mean">均值（3×3）</option><option value="gaussian">高斯（3×3）</option><option value="median">中值（3×3）</option><option value="bilateral">双边（简化示意）</option></select></label><button id="regenerate" type="button">重新生成噪声</button></div>
+<canvas id="lab" width="480" height="220" aria-label="噪声图像滤波实验画布"></canvas><p id="labStatus" class="result" aria-live="polite">当前：原始噪声图像。</p><p class="canvas-note">实验使用原生 JavaScript 对灰度像素做小邻域计算；双边滤波为便于理解的简化实现。OpenCV 实际边界处理、颜色通道和优化实现可能不同。</p></section>
+<section><h2>5. 正式原理：公式中的权重代表什么？</h2>
+<p>线性滤波可以写成：<strong>输出像素 = Σ(邻域像素 × 对应权重)</strong>。均值滤波的 3×3 核每个权重都是 1/9；高斯核中心权重大、角落权重小。若核权重和为 1，恒定区域的亮度通常保持不变。</p>
+<p>中值滤波不是加权求和，而是把邻域数值排序后取中间值。双边滤波可理解为两种相似度相乘：空间上越近权重越大，像素值越相似权重也越大，再对权重归一化后求加权平均。</p>
+<p>核大小决定参与计算的邻域范围。核越大，平滑通常越强，但细节损失也更明显。高斯滤波还受标准差 σ 影响：σ 越大，权重分布越宽，平滑通常越强。双边滤波另有颜色/灰度相似度参数，参数过大可能跨边缘混合，过小则平滑不足。</p></section>
+<section><h2>6. C++ / OpenCV 实践</h2>
+<pre>#include &lt;opencv2/opencv.hpp&gt;
+
+int main() {
+    cv::Mat src = cv::imread("noisy.png", cv::IMREAD_COLOR);
+    if (src.empty()) return 1;
+
+    cv::Mat meanImg, gaussianImg, medianImg, bilateralImg;
+    cv::blur(src, meanImg, cv::Size(3, 3));
+    cv::GaussianBlur(src, gaussianImg, cv::Size(3, 3), 0);
+    cv::medianBlur(src, medianImg, 3);
+    cv::bilateralFilter(src, bilateralImg, 9, 50, 50);
+
+    cv::imwrite("mean.png", meanImg);
+    cv::imwrite("gaussian.png", gaussianImg);
+    cv::imwrite("median.png", medianImg);
+    cv::imwrite("bilateral.png", bilateralImg);
+    return 0;
+}</pre>
+<p><strong>输入：</strong>普通 8-bit 三通道 BGR 彩色图。四种输出均与输入尺寸和通道数相同，通常仍为 8-bit 图像。</p>
+<ul><li><code>blur</code>：3×3 均值核。</li><li><code>GaussianBlur</code>：3×3 高斯核，σX=0 表示由核尺寸自动推导；σY 默认跟随 σX。</li><li><code>medianBlur</code>：核大小必须是大于 1 的奇数；这里为 3。</li><li><code>bilateralFilter</code>：直径 9，颜色空间 σ=50，坐标空间 σ=50；数值只是实验起点，不是通用最佳参数。</li></ul>
+<p>编译时链接 OpenCV 的 core、imgproc、imgcodecs 模块。运行后请放大观察细线和边缘，而不只是缩略图整体是否更平滑。</p></section>
+<section><h2>7. 常见误区、边界与替代思路</h2>
+<ul><li><strong>误区：滤波越强越好。</strong> 错。过强平滑会抹掉小裂纹、字符笔画和目标边界。应以最终任务指标判断，而非只看画面是否干净。</li>
+<li><strong>误区：中值滤波能处理所有噪声。</strong> 它对孤立脉冲值有优势，但对大范围高斯噪声不一定比高斯滤波合适。</li>
+<li><strong>误区：双边滤波不会损伤边缘。</strong> 它只是降低跨越明显像素差异的混合，并不能保证细弱边缘不被抹平。</li>
+<li><strong>边界：噪声与细节频率重叠。</strong> 如果噪声和目标纹理长得很像，仅靠局部平滑可能无法区分。可考虑更适合的模型、时域多帧信息或针对任务的算法。</li>
+<li><strong>工程提醒：</strong>滤波前后都要保留原图；不要反复覆盖同一张图做多轮实验，否则难以公平比较。</li></ul></section>
+<section><h2>8. 把算法放回工作流水线</h2>
+<p>例如零件表面检测：原图 → 判断噪声类型 → 选择滤波器 → 阈值/边缘/特征提取 → 检查缺陷是否仍可见。滤波是预处理，不是缺陷识别本身。</p>
+<p>如果后续任务是测量边缘位置，评价滤波结果时要检查边缘位置有没有偏移；如果任务是识别小斑点，则要确认滤波没有把小斑点一起消掉。预处理效果必须由下游任务验证。</p></section>
+<section><h2>9. 理解检查</h2>
+<p><strong>题目：</strong>一张扫描文档上有少量黑白随机点，你需要保留细小文字笔画。你会优先测试哪种滤波？为什么还不能直接认定它就是最终答案？</p>
+<details><summary>查看参考思路</summary><p>可以优先测试中值滤波，因为它对孤立极亮/极暗脉冲值不敏感。还不能直接定案，因为细小笔画也可能是局部极端像素，较大的中值核可能把笔画抹掉。应比较 3×3 等小核，并用 OCR 或笔画/字符识别效果验证。</p></details>
+<p><strong>动手任务：</strong>分别用 3×3、5×5 中值滤波处理同一张含文字和椒盐噪声的图，记录噪点残留、笔画断裂情况，并解释核大小为什么会改变结果。</p></section>
+</main>
+<script>
+(function(){
+  var canvas=document.getElementById('lab'),ctx=canvas.getContext('2d');
+  var noise=document.getElementById('noise'),noiseValue=document.getElementById('noiseValue');
+  var method=document.getElementById('method'),status=document.getElementById('labStatus');
+  var W=canvas.width,H=canvas.height,base=[],source=[],seed=20261218;
+  function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+  function makeBase(){
+    base=new Array(W*H);
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var v=70+x*0.18;
+      if(x>150&&x<330)v=190;
+      if(x>=330)v=115;
+      if(Math.abs(y-165)<2&&x>40&&x<440)v=20;
+      if(x>205&&x<275&&y>55&&y<130)v=245;
+      base[y*W+x]=Math.max(0,Math.min(255,v));
+    }
+  }
+  function makeNoise(){
+    var amount=Number(noise.value);source=base.slice();
+    for(var i=0;i<source.length;i++){
+      var r=random();
+      var n=(random()-0.5)*amount*1.35;
+      if(r<amount/2600)n=amount>0?(random()<0.5?-115:115):0;
+      source[i]=Math.max(0,Math.min(255,Math.round(source[i]+n)));
+    }
+    render();
+  }
+  function at(arr,x,y){x=Math.max(0,Math.min(W-1,x));y=Math.max(0,Math.min(H-1,y));return arr[y*W+x];}
+  function filtered(kind){
+    if(kind==='none')return source;
+    var out=new Array(source.length),weights=kind==='gaussian'?[1,2,1,2,4,2,1,2,1]:null;
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var vals=[],sum=0,ws=0,center=at(source,x,y);
+      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+        var v=at(source,x+dx,y+dy),idx=(dy+1)*3+dx+1,w=1;
+        if(kind==='gaussian')w=weights[idx]/16;
+        if(kind==='bilateral'){
+          var spatial=(dx===0&&dy===0)?1:(dx===0||dy===0?0.7:0.5);
+          var diff=v-center;w=spatial*Math.exp(-(diff*diff)/(2*28*28));
+        }
+        vals.push(v);sum+=v*w;ws+=w;
+      }
+      if(kind==='median'){vals.sort(function(a,b){return a-b;});out[y*W+x]=vals[4];}
+      else out[y*W+x]=Math.round(sum/ws);
+    }
+    return out;
+  }
+  function render(){
+    noiseValue.textContent=noise.value;
+    var data=filtered(method.value),img=ctx.createImageData(W,H);
+    for(var i=0;i<data.length;i++){var v=data[i],p=i*4;img.data[p]=v;img.data[p+1]=v;img.data[p+2]=v;img.data[p+3]=255;}
+    ctx.putImageData(img,0,0);
+    var names={none:'原始噪声图像',mean:'均值滤波 3×3',gaussian:'高斯滤波 3×3',median:'中值滤波 3×3',bilateral:'简化双边滤波'};
+    status.textContent='当前：'+names[method.value]+'；噪声强度 '+noise.value+'。观察中央明暗边界和底部细线是否变模糊。';
+  }
+  document.getElementById('regenerate').addEventListener('click',function(){seed=(seed+7919)>>>0;makeNoise();});
+  noise.addEventListener('input',makeNoise);method.addEventListener('change',render);
+  makeBase();makeNoise();
+})();
+</script>
+</body></html>
