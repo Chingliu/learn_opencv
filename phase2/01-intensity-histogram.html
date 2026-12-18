@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灰度化、直方图与对比度增强 · OpenCV 第二阶段</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(920px,calc(100% - 36px));margin:auto}nav{padding:16px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px}
+header{padding:42px 0 24px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(30px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
+section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
+</style></head>
+<body><nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<header class="wrap"><div class="eyebrow">01 · INTENSITY & CONTRAST</div><h1>灰度化、直方图与对比度增强</h1><p>监控画面发灰、夜间照片太暗、零件细节不清楚。第一步不是立刻套增强算法，而是先判断：图像的亮度分布到底出了什么问题？</p></header>
+<main class="wrap">
+<section><h2>1. 真实场景：先诊断，不要急着增强</h2><p>假设一张 8-bit 灰度图中，大多数像素集中在 40～90。它并不是没有像素，而是只使用了 0～255 中的一小段亮度范围，所以看起来容易发灰。</p><p>但如果图像已经过曝，大片像素都变成 255，原本的细节已经被剪掉。任何增强算法都不能凭空恢复这些信息。</p></section>
+<section><h2>2. 场景选择：你究竟想解决什么问题？</h2><table><tr><th>现象 / 目标</th><th>优先考虑</th><th>原因与边界</th></tr><tr><td>只需要明暗结构，不需要颜色</td><td>灰度化</td><td>减少通道，便于后续处理；但会丢失颜色差异。</td></tr><tr><td>想知道亮度集中在哪些范围</td><td>直方图</td><td>用于诊断，不直接修改图像。</td></tr><tr><td>整体亮度范围偏窄</td><td>线性对比度拉伸</td><td>扩展指定区间；可能同时放大噪声。</td></tr><tr><td>不同位置光照差异很大</td><td>CLAHE</td><td>局部均衡并限制增强幅度；可能产生局部噪声或块状感。</td></tr></table></section>
+<section><h2>3. 白话直觉与正式原理</h2><p>灰度化像是把彩色照片换成一张黑白照片，每个像素只保留一个亮度近似值。对 OpenCV 常见 BGR 输入，灰度值可近似理解为 Y = 0.114B + 0.587G + 0.299R。</p><p>直方图 h(k) 统计灰度值为 k 的像素数量。它告诉我们“像素都挤在哪些亮度档位”，但本身不会改变图像。</p><h3>线性拉伸的具体计算</h3><p>I' = (I-a) × 255 / (b-a)。例如 a=40、b=90，输入 I=65 时，输出约为 128。实现时还要把结果限制在 [0,255]，并处理 b≤a 的情况。</p><h3>全局均衡化与 CLAHE</h3><p>全局直方图均衡化根据累计分布重新分配灰度值，目标是改善整体对比度，不保证结果一定更自然。CLAHE 把图像分成局部区域做均衡，并限制对比度增强幅度，适合比较明显的局部光照差异。</p></section>
+<section><h2>4. C++ / OpenCV 实践</h2><pre>#include &lt;opencv2/opencv.hpp&gt;
+
+int main() {
+    cv::Mat src = cv::imread("input.jpg");
+    if (src.empty()) return 1;
+
+    cv::Mat gray, equalized;
+    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+    cv::equalizeHist(gray, equalized);
+
+    cv::imwrite("gray.png", gray);
+    cv::imwrite("equalized.png", equalized);
+    return 0;
+}</pre><p>输入是 8-bit BGR 彩色图；灰度化后得到单通道 8-bit 图像。equalizeHist 的输入应是单通道 8-bit 图像。请把原图、灰度图和均衡化结果并排观察，不要只看最终结果。</p></section>
+<section><h2>5. 常见误区与失败边界</h2><p>灰度化会丢失颜色差异：红色物体和绿色背景可能变成相近灰度。全局均衡化只看整幅图，无法同时照顾强烈不同的局部光照，还可能放大噪声。增强不会恢复过曝剪裁或欠曝淹没的信息。</p><p>工程验证时，至少准备正常曝光、整体偏暗、局部阴影、过曝四类图片。记录每种方法的输入、参数和输出，观察目标细节是否更容易识别，而不只是画面是否更“鲜艳”。</p></section>
+<section><h2>6. 理解检查</h2><p><strong>问题：</strong>夜间道路图像中路灯附近很亮、远处很暗。你想增强远处行人的局部细节，应该优先比较全局均衡化还是 CLAHE？为什么？</p><p><strong>参考思路：</strong>先看局部亮度分布。若整幅图的亮度范围都窄，可比较全局方法；若不同区域光照差异明显，CLAHE 更值得尝试。但它也可能增强暗部噪声，必须观察行人区域和背景的副作用。</p></section>
+</main></body></html>
