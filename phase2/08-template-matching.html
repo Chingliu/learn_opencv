@@ -21,7 +21,7 @@
 <section><h2>3. 动手实验：移动模板，观察响应图和候选框</h2>
 <p>合成搜索图中藏有两个相似图案。左侧显示搜索图像和候选框，右侧显示响应图；越亮表示当前方法下越匹配。切换方法、门槛和目标亮度偏移，观察响应峰值与定位框变化。</p>
 <div class="controls"><label for="matchMethod">匹配方法 <select id="matchMethod"><option value="sqdiff">TM_SQDIFF_NORMED（越低越好）</option><option value="ccorr">TM_CCORR_NORMED（越高越好）</option><option value="ccoeff" selected>TM_CCOEFF_NORMED（越高越好）</option></select></label>
-<label for="matchThreshold">候选门槛 <input id="matchThreshold" type="range" min="55" max="98" value="82"><output id="matchThresholdValue">82%</output></label>
+<label for="matchThreshold">候选门槛 <input id="matchThreshold" type="range" min="55" max="98" value="95"><output id="matchThresholdValue">95%</output></label>
 <label for="brightnessOffset">目标亮度偏移 <input id="brightnessOffset" type="range" min="-45" max="45" value="0"><output id="brightnessOffsetValue">0</output></label><button id="matchReset" type="button">恢复默认参数</button></div>
 <div class="labgrid"><figure><figcaption>① 搜索图像（框出通过门槛的候选）</figcaption><canvas id="searchCanvas" width="252" height="180"></canvas></figure><figure><figcaption>② 响应图（越亮表示越匹配）</figcaption><canvas id="responseCanvas" width="240" height="168"></canvas></figure></div>
 <div class="stats"><div class="stat"><b id="bestScore">—</b><span>最佳位置的原始分数</span></div><div class="stat"><b id="bestLocation">—</b><span>模板左上角坐标 (x, y)</span></div><div class="stat"><b id="candidateCount">—</b><span>抑制重复后的候选数</span></div></div>
@@ -191,7 +191,7 @@ while (true) {
     document.getElementById('matchStatus').textContent='最佳候选质量显示值 '+(quality(best)*100).toFixed(1)+'%；当前门槛 '+Math.round(threshold*100)+'%，邻域抑制后保留 '+kept.length+' 个候选。原始分数方向：'+(method==='sqdiff'?'越低越好':'越高越好')+'。';
   }
   ['matchMethod','matchThreshold','brightnessOffset'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
-  document.getElementById('matchReset').addEventListener('click',function(){document.getElementById('matchMethod').value='ccoeff';document.getElementById('matchThreshold').value=82;document.getElementById('brightnessOffset').value=0;render();});
+  document.getElementById('matchReset').addEventListener('click',function(){document.getElementById('matchMethod').value='ccoeff';document.getElementById('matchThreshold').value=95;document.getElementById('brightnessOffset').value=0;render();});
   render();
 })();
 </script></body></html>
