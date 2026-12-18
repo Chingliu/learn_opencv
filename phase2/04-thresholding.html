@@ -38,7 +38,7 @@ details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
 <div class="controls">
 <label for="thMethod">方法 <select id="thMethod"><option value="fixed">固定阈值</option><option value="otsu">Otsu 自动全局阈值</option><option value="mean">自适应·局部均值</option><option value="gaussian">自适应·局部高斯加权</option></select></label>
 <label for="thValue">全局阈值 <input id="thValue" type="range" min="30" max="220" value="128"><output id="thValueOut">128</output></label>
-<label for="blockSize">邻域尺寸 <input id="blockSize" type="range" min="3" max="31" step="2" value=" fifteen"><output id="blockOut">15</output></label>
+<label for="blockSize">邻域尺寸 <input id="blockSize" type="range" min="3" max="31" step="2" value="15"><output id="blockOut">15</output></label>
 <label for="cValue">C 值 <input id="cValue" type="range" min="-20" max="30" value="8"><output id="cOut">8</output></label>
 <label for="inverse">输出方向 <select id="inverse"><option value="normal">亮像素输出白色</option><option value="inverse">暗像素输出白色（文字掩膜）</option></select></label>
 <button id="resetThreshold" type="button">重置示意图</button></div>
@@ -79,14 +79,14 @@ int main() {
     cv::adaptiveThreshold(
         gray, adaptiveMean, 255,
         cv::ADAPTIVE_THRESH_MEAN_C,
-        cv::THRESH_BINARY,  fifteen, 8
+        cv::THRESH_BINARY, 15, 8
     );
 
     // 自适应高斯加权阈值
     cv::adaptiveThreshold(
         gray, adaptiveGaussian, 255,
         cv::ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv::THRESH_BINARY,  fifteen, 8
+        cv::THRESH_BINARY, 15, 8
     );
 
     cv::imwrite("fixed.png", fixedBinary);
@@ -167,23 +167,27 @@ int main() {
     }
     return t;
   }
-  function localMean(x,y,r,gaussian){
-    var sum=0,weight=0;
-    for(var dy=-r;dy<=r;dy++)for(var dx=-r;dx<=r;dx++){
-      var w=1;
-      if(gaussian){var sigma=Math.max(1,r/1.5);w=Math.exp(-(dx*dx+dy*dy)/(2*sigma*sigma));}
-      sum+=at(x+dx,y+dy)*w;weight+=w;
+  function buildLocalMap(r,gaussian){
+    var horizontal=new Float32Array(W*H),map=new Float32Array(W*H),weights=[];
+    var sigma=Math.max(1,r/1.5),weightSum=0;
+    for(var d=-r;d<=r;d++){var w=gaussian?Math.exp(-(d*d)/(2*sigma*sigma)):1;weights.push(w);weightSum+=w;}
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var sum=0;for(var d=-r;d<=r;d++)sum+=at(x+d,y)*weights[d+r];
+      horizontal[y*W+x]=sum;
     }
-    return sum/weight;
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var sum=0;for(var d=-r;d<=r;d++){var yy=Math.max(0,Math.min(H-1,y+d));sum+=horizontal[yy*W+x]*weights[d+r];}
+      map[y*W+x]=sum/(weightSum*weightSum);
+    }
+    return map;
   }
   function render(){
     var kind=method.value,T=Number(th.value),bs=Number(block.value),C=Number(cval.value),inv=inverse.value==='inverse';
     document.getElementById('thValueOut').textContent=T;document.getElementById('blockOut').textContent=bs;document.getElementById('cOut').textContent=C;
-    var usedT=kind==='otsu'?otsu():T,r=(bs-1)/2,result=new Uint8ClampedArray(W*H);
+    var usedT=kind==='otsu'?otsu():T,r=(bs-1)/2,result=new Uint8ClampedArray(W*H),localMap=(kind==='mean'||kind==='gaussian')?buildLocalMap(r,kind==='gaussian'):null;
     for(var y=0;y<H;y++)for(var x=0;x<W;x++){
       var p=y*W+x,threshold=usedT;
-      if(kind==='mean')threshold=localMean(x,y,r,false)-C;
-      if(kind==='gaussian')threshold=localMean(x,y,r,true)-C;
+      if(localMap)threshold=localMap[p]-C;
       var white=src[p]>threshold;
       if(inv)white=!white;
       result[p]=white?255:0;
