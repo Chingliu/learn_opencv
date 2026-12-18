@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sobel、Scharr 与 Canny 边缘检测 · OpenCV 第二阶段</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(980px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
+section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
+.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
+canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.canvas-note{font-size:13px;color:var(--muted)}.result{color:var(--cyan);font-weight:600}
+details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
+@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}}
+</style></head>
+<body>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<header class="wrap"><div class="eyebrow">03 · EDGE DETECTION</div><h1>Sobel、Scharr 与 Canny 边缘检测</h1><p>你要测量零件的外轮廓、找到道路车道线，或者定位文档边界。原图里有亮度、纹理、阴影和噪声，直接找“物体边界”并不容易。边缘检测先找出图像中亮度变化明显的位置，为后续几何分析提供线索。</p></header>
+<main class="wrap">
+<section><h2>1. 先明确任务：边缘不是物体本身</h2>
+<p>想象一张白纸放在深色桌面上。纸张和桌面交界处，像素亮度会从暗突然变亮，这种变化形成边缘。算法检测到的是图像信号的变化，不会自动理解“这里是一张纸”。</p>
+<p>纸张上的文字笔画、桌面划痕、阴影边界也可能产生边缘。因此边缘检测的输出通常是一张边缘响应图或边缘像素图，后面还要结合几何约束、轮廓、连通性或业务规则判断哪个才是目标。</p></section>
+<section><h2>2. 场景选择：Sobel、Scharr 还是 Canny？</h2>
+<table><tr><th>你要解决的问题</th><th>优先考虑</th><th>选择理由</th><th>要留意</th></tr>
+<tr><td>想知道边缘在哪个方向变化更强，或构造梯度特征</td><td>Sobel</td><td>计算水平、垂直方向的一阶导数，能保留带正负号的梯度信息</td><td>输出常是有正负的数值，不是直接可用的黑白边缘线</td></tr>
+<tr><td>需要 3×3 小核，关注梯度方向估计的对称性</td><td>Scharr</td><td>专门设计的 3×3 导数核，通常比同尺寸 3×3 Sobel 对方向变化的响应更准确</td><td>它仍是梯度算子，不会自动完成细线化和边缘连接</td></tr>
+<tr><td>想得到相对细、连续的边缘像素图，作为轮廓/直线检测输入</td><td>Canny</td><td>把平滑、梯度、非极大值抑制、双阈值和滞后连接组合起来</td><td>阈值、噪声、纹理和光照都会影响结果；不保证得到物体的完整真实边界</td></tr>
+<tr><td>边缘位置本身重要，后面要做测量</td><td>先比较 Sobel/Scharr 梯度，再评估 Canny</td><td>梯度幅值和方向可用于亚像素或后续定位方法的设计</td><td>简单显示用的 8-bit 绝对值图会丢失符号和精度</td></tr></table>
+<p class="callout"><strong>决策口诀：</strong>要研究“变化有多强、朝哪个方向”先看 Sobel/Scharr；要一张经过筛选、尽量细化的边缘图，再考虑 Canny。</p></section>
+<section><h2>3. 白话直觉：边缘就是“变化快的地方”</h2>
+<p>如果沿着一行像素从左往右读数：[20, 21, 22, 23, 180, 181]，前面变化很小，从 23 到 180 却突然跳变。这个跳变附近很可能有边缘。</p>
+<p>导数（derivative）就是描述数值变化快慢的工具。图像有横向 x 和纵向 y 两个方向，所以需要分别计算横向变化和纵向变化。Sobel 与 Scharr 就像两把测量这两个方向变化的尺子。</p>
+<h3>梯度方向告诉我们什么？</h3>
+<p>把横向导数记为 Gx，纵向导数记为 Gy。梯度向量 (Gx, Gy) 指向亮度增加最快的方向；边缘的走向大致与梯度方向垂直。梯度幅值则描述变化强度。</p>
+<p>例如 Gx=3、Gy=4 时，常见的 L2 幅值为 5。若只用 |Gx|+|Gy|，结果为 7，这是另一种近似幅值定义；二者数值不同，不能混为一谈。</p></section>
+<section><h2>4. 观察实验：同一幅图，梯度和 Canny 输出有什么不同？</h2>
+<p>下面用程序生成一张包含矩形、圆、斜线和噪声的灰度示意图。切换方法、调整阈值，观察“梯度响应”与“最终边缘像素”之间的区别。此实验用于建立直觉，不替代 OpenCV 的实际实现。</p>
+<div class="controls">
+<label for="edgeMethod">显示方法 <select id="edgeMethod"><option value="sobel">Sobel 梯度幅值</option><option value="scharr">Scharr 梯度幅值</option><option value="canny">简化 Canny 边缘</option></select></label>
+<label for="low">低阈值 <input id="low" type="range" min="5" max="120" value="35"><output id="lowValue">35</output></label>
+<label for="high">高阈值 <input id="high" type="range" min="20" max="240" value="90"><output id="highValue">90</output></label>
+<button id="resetEdge" type="button">重置示意图</button></div>
+<canvas id="edgeLab" width="480" height="270" aria-label="Sobel、Scharr 与 Canny 边缘检测对比实验"></canvas>
+<p id="edgeStatus" class="result" aria-live="polite">当前显示 Sobel 梯度幅值。</p>
+<p class="canvas-note">说明：实验中的简化 Canny 包含高斯平滑、梯度、近似非极大值抑制、双阈值与滞后连接；为控制代码长度，方向量化和边界处理采用教学简化，不保证与 OpenCV 像素级一致。</p></section>
+<section><h2>5. 正式原理：从一阶导数到 Canny 五步流程</h2>
+<h3>5.1 Sobel：用邻域差分估计变化</h3>
+<p>Sobel 常用 3×3 核分别估计 x、y 方向导数。以常见 x 方向核为例：</p>
+<pre>-1   0   1
+-2   0   2
+-1   0   1</pre>
+<p>它比较左侧与右侧像素，并让中间一行权重更大；y 方向核相当于转置。卷积/相关运算得到 Gx、Gy。不同资料可能因核的符号约定不同而整体差一个负号，但幅值不受影响。</p>
+<h3>5.2 Scharr：重新设计 3×3 权重</h3>
+<p>Scharr 的常见 x 方向核是：</p>
+<pre>-3   0   3
+-10  0  10
+-3   0   3</pre>
+<p>它仍然是求一阶导数，只是重新分配了 3×3 核的权重，使小核下不同方向的响应更均衡。它不是“更高级的 Canny”，也不是分割算法。</p>
+<h3>5.3 Canny：不是单一阈值，而是一条处理链</h3>
+<ol>
+<li><strong>高斯平滑：</strong>先降低噪声，避免把随机细碎变化都当成边缘。</li>
+<li><strong>计算梯度：</strong>求 Gx、Gy，得到梯度幅值和方向。</li>
+<li><strong>非极大值抑制（NMS）：</strong>沿梯度方向比较邻近幅值，只保留局部峰值，让较宽的响应变细。</li>
+<li><strong>双阈值：</strong>高于高阈值的是强边缘；低于低阈值的通常丢弃；中间区域是弱边缘候选。</li>
+<li><strong>滞后连接：</strong>保留与强边缘连通的弱边缘，孤立弱响应被丢弃。这样可以在抑制噪声的同时，尽量保留真实边缘的连续部分。</li>
+</ol>
+<p>双阈值不是“低阈值以下全黑、高阈值以上全白”这么简单：中间的弱边缘是否保留，还要看它是否连接到强边缘。</p>
+<h3>5.4 阈值与尺度的影响</h3>
+<p>阈值太低，会留下纹理和噪声；阈值太高，会漏掉对比度较弱的边缘。高斯平滑越强，噪声通常越少，但细小边缘也可能消失。OpenCV 的 Canny 参数阈值是梯度幅值尺度上的数值，实际合适范围与图像、预处理和梯度定义有关，不能照抄某个固定数值。</p></section>
+<section><h2>6. C++ / OpenCV 实践</h2>
+<pre>#include &lt;opencv2/opencv.hpp&gt;
+
+int main() {
+    cv::Mat src = cv::imread("part.png", cv::IMREAD_GRAYSCALE);
+    if (src.empty()) return 1;
+
+    // 保留有符号导数，避免直接转成 8-bit 时丢失负值
+    cv::Mat gx16, gy16, gx8, gy8;
+    cv::Sobel(src, gx16, CV_16S, 1, 0, 3);
+    cv::Sobel(src, gy16, CV_16S, 0, 1, 3);
+    cv::convertScaleAbs(gx16, gx8);
+    cv::convertScaleAbs(gy16, gy8);
+
+    // Scharr 是专门设计的 3x3 导数核
+    cv::Mat sx16, sy16, sx8, sy8;
+    cv::Scharr(src, sx16, CV_16S, 1, 0);
+    cv::Scharr(src, sy16, CV_16S, 0, 1);
+    cv::convertScaleAbs(sx16, sx8);
+    cv::convertScaleAbs(sy16, sy8);
+
+    // Canny 输出 8-bit 单通道边缘图
+    cv::Mat edges;
+    cv::Canny(src, edges, 50, 150, 3, true);
+
+    cv::imwrite("sobel_x.png", gx8);
+    cv::imwrite("scharr_x.png", sx8);
+    cv::imwrite("canny.png", edges);
+    return 0;
+}</pre>
+<p><strong>输入：</strong>这里使用 8-bit 单通道灰度图。Sobel/Scharr 的中间结果使用 CV_16S 保存有符号导数，避免负梯度在转换时被截断；convertScaleAbs 再取绝对值并转换成 8-bit 便于显示。Canny 输出与输入同尺寸的 8-bit 单通道图，通常以 0 表示非边缘、非零表示边缘。</p>
+<p><strong>Canny 参数：</strong>50 和 150 分别是低、高阈值；3 是 Sobel 导数核尺寸；true 表示使用更精确的 L2 梯度幅值计算。它们是演示起点，需按样本调节。</p>
+<p><strong>注意：</strong>显示用的 gx8/gy8 已经丢失梯度正负号，不能再用它们可靠地计算梯度方向。若需要幅值和角度，应保留浮点 Gx/Gy，再用 <code>cv::magnitude</code> 与 <code>cv::phase</code> 计算。</p>
+<p>编译时链接 OpenCV 的 core、imgproc、imgcodecs 模块。建议同时保存原图、梯度图和 Canny 图，逐一对照，而不是只检查最后一张黑白图。</p></section>
+<section><h2>7. 常见误区与失败边界</h2>
+<ul>
+<li><strong>边缘检测不等于目标分割。</strong>一条边缘只说明局部亮度变化明显；它可能来自物体轮廓、纹理、文字或阴影。</li>
+<li><strong>Sobel 输出不是天然的黑白边缘图。</strong>它先给出有方向、有正负的导数响应。取绝对值、归一化或阈值化是后续显示/处理选择。</li>
+<li><strong>Scharr 不会自动比 Sobel 更适合所有任务。</strong>它针对 3×3 导数估计的方向精度做了改进；如果你需要多尺度、强降噪或最终细化边缘，仍需考虑其他步骤。</li>
+<li><strong>Canny 阈值不能脱离图像讨论。</strong>图像对比度、噪声水平、预滤波、位深和纹理都会改变梯度分布。</li>
+<li><strong>阴影会制造边缘。</strong>算法看到的是亮度变化，不知道变化来自物体边界还是光照。</li>
+<li><strong>边缘断裂不一定靠降低阈值解决。</strong>降低阈值也会引入更多噪声；可先检查模糊、光照、尺度，再结合形态学或几何约束处理。</li>
+</ul></section>
+<section><h2>8. 放进真实任务：算法如何组合？</h2>
+<p><strong>文档四边定位：</strong>灰度化 → 适度高斯滤波 → Canny → 轮廓/直线候选 → 根据四边形形状、面积和角点关系筛选 → 透视矫正。Canny 只是提供候选边缘，不会直接告诉你哪一个四边形是纸张。</p>
+<p><strong>零件尺寸测量：</strong>根据噪声选择预处理 → Sobel/Scharr 计算梯度 → 沿法线方向定位边缘峰值 → 标定像素与实际尺寸关系。若只用 Canny 的二值边缘像素测量，需评估阈值导致的位置偏差。</p>
+<p><strong>车道线候选：</strong>ROI 限定道路区域 → Canny 提取边缘 → 霍夫直线或拟合模型 → 利用位置、方向和时间连续性筛选。路面纹理和阴影同样会产生边缘，不能只凭 Canny 结果作判断。</p></section>
+<section><h2>9. 理解检查</h2>
+<p><strong>题目一：</strong>你需要知道边缘的方向和变化强度，后面还要做精确定位。为什么不能只保存 <code>convertScaleAbs</code> 后的 Sobel 图？</p>
+<details><summary>查看参考思路</summary><p>因为取绝对值会丢失导数正负号，转换到 8-bit 还会压缩数值范围。方向计算需要有符号的 Gx、Gy；精确计算也应尽量保留足够位深或浮点精度。显示图适合观察，不等于完整的测量数据。</p></details>
+<p><strong>题目二：</strong>Canny 输出中有一段弱边缘紧挨着强边缘，另一段同样强度的弱边缘孤立存在。双阈值和滞后连接后，哪一段更可能保留？</p>
+<details><summary>查看参考思路</summary><p>与强边缘连通的弱边缘更可能保留；孤立弱边缘通常被抑制。这里的“连通”来自边缘邻接关系，不是语义上判断它们属于同一个物体。</p></details>
+<p><strong>动手任务：</strong>选一张有纹理和阴影的零件图片，固定预处理方式，记录三组 Canny 低/高阈值；比较目标边缘连续性、背景误检和边缘位置。解释你最终选择的阈值是如何权衡漏检与误检的。</p></section>
+</main>
+<script>
+(function(){
+  var canvas=document.getElementById('edgeLab'),ctx=canvas.getContext('2d');
+  var W=canvas.width,H=canvas.height,base=[],seed=90317;
+  var method=document.getElementById('edgeMethod'),low=document.getElementById('low'),high=document.getElementById('high');
+  function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+  function makeImage(){
+    base=new Array(W*H);
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+      var v=35+0.08*x+0.05*y;
+      var dx=x-135,dy=y-120;
+      if(x>45&&x<205&&y>45&&y<205)v=205;
+      if(dx*dx+dy*dy<48*48)v=110;
+      if(y>185&&y<192&&x>250&&x<440)v=230;
+      if(Math.abs(y-(0.42*x+25))<2&&x>235)v=245;
+      v+=(rnd()-0.5)*17;
+      base[y*W+x]=Math.max(0,Math.min(255,Math.round(v)));
+    }
+  }
+  function get(a,x,y){x=Math.max(0,Math.min(W-1,x));y=Math.max(0,Math.min(H-1,y));return a[y*W+x];}
+  function blur(a){
+    var out=new Array(a.length),k=[1,2,1,2,4,2,1,2,1];
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){var s=0,n=0;for(var j=-1;j<=1;j++)for(var i=-1;i<=1;i++){var w=k[(j+1)*3+i+1];s+=get(a,x+i,y+j)*w;n+=w;}out[y*W+x]=s/n;}
+    return out;
+  }
+  function gradients(a,scharr){
+    var gx=new Array(a.length),gy=new Array(a.length),mag=new Array(a.length),ang=new Array(a.length);
+    var kx=scharr?[-3,0,3,-10,0,10,-3,0,3]:[-1,0,1,-2,0,2,-1,0,1];
+    var ky=scharr?[-3,-10,-3,0,0,0,3,10,3]:[-1,-2,-1,0,0,0,1,2,1];
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){var ax=0,ay=0;for(var j=-1;j<=1;j++)for(var i=-1;i<=1;i++){var v=get(a,x+i,y+j),q=(j+1)*3+i+1;ax+=v*kx[q];ay+=v*ky[q];}var p=y*W+x;gx[p]=ax;gy[p]=ay;mag[p]=Math.sqrt(ax*ax+ay*ay);ang[p]=Math.atan2(ay,ax);}
+    return {gx:gx,gy:gy,mag:mag,ang:ang};
+  }
+  function canny(a,lo,hi){
+    var g=gradients(blur(a),false),nms=new Array(W*H),state=new Array(W*H),queue=[];
+    for(var y=1;y<H-1;y++)for(var x=1;x<W-1;x++){
+      var p=y*W+x,deg=(g.ang[p]*180/Math.PI+180)%180,dx=0,dy=0;
+      if(deg<22.5||deg>=157.5){dx=1;dy=0;}else if(deg<67.5){dx=1;dy=1;}else if(deg<112.5){dx=0;dy=1;}else{dx=-1;dy=1;}
+      var m=g.mag[p];nms[p]=(m>=g.mag[(y+dy)*W+x+dx]&&m>=g.mag[(y-dy)*W+x-dx])?m:0;
+      if(nms[p]>=hi){state[p]=2;queue.push(p);}else if(nms[p]>=lo)state[p]=1;else state[p]=0;
+    }
+    for(var q=0;q<queue.length;q++){var p=queue[q],x=p%W,y=Math.floor(p/W);for(var j=-1;j<=1;j++)for(var i=-1;i<=1;i++){var nx=x+i,ny=y+j,np=ny*W+nx;if(nx>=0&&nx<W&&ny>=0&&ny<H&&state[np]===1){state[np]=2;queue.push(np);}}}
+    return state.map(function(v){return v===2?255:0;});
+  }
+  function draw(){
+    var lo=Number(low.value),hi=Number(high.value);if(hi<=lo){hi=lo+1;high.value=hi;}
+    document.getElementById('lowValue').textContent=lo;document.getElementById('highValue').textContent=hi;
+    var kind=method.value,data;
+    if(kind==='canny')data=canny(base,lo,hi);
+    else{var g=gradients(base,kind==='scharr');var max=0;for(var i=0;i<g.mag.length;i++)if(g.mag[i]>max)max=g.mag[i];data=g.mag.map(function(v){return Math.round(Math.min(255,v/(max||1)*255));});}
+    var img=ctx.createImageData(W,H);
+    for(var i=0;i<data.length;i++){var v=data[i],p=i*4;img.data[p]=v;img.data[p+1]=v;img.data[p+2]=v;img.data[p+3]=255;}
+    ctx.putImageData(img,0,0);
+    var label={sobel:'Sobel 梯度幅值：亮度表示变化强度',scharr:'Scharr 梯度幅值：亮度表示变化强度',canny:'简化 Canny：白色为通过连接判断的边缘像素'};
+    document.getElementById('edgeStatus').textContent='当前：'+label[kind]+'；阈值 '+lo+' / '+hi+(kind==='canny'?'（仅对 Canny 输出有影响）':'（梯度显示不使用阈值）');
+  }
+  method.addEventListener('change',draw);low.addEventListener('input',draw);high.addEventListener('input',draw);
+  document.getElementById('resetEdge').addEventListener('click',function(){seed=90317;makeImage();draw();});
+  makeImage();draw();
+})();
+</script>
+</body></html>
