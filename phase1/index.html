@@ -27,6 +27,7 @@ code{background:#eef2f7;padding:2px 5px;border-radius:4px;font-size:.92em}pre{ov
 footer{text-align:center;color:var(--muted);padding:20px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}nav{position:relative;top:0;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav strong{grid-column:1/-1}}
 @media(max-width:560px){.grid2{grid-template-columns:1fr}.chapter{padding:18px}nav{grid-template-columns:1fr}}
+.norm-bar{transition:background .12s}.norm-value{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -86,7 +87,51 @@ cv::cvtColor(bgr, gray, cv::COLOR_BGR2GRAY);</code></pre>
 <table><tr><th>OpenCV 类型宏</th><th>C++ 类型</th><th>单通道范围/特点</th><th>常见用途</th></tr><tr><td><code>CV_8U</code></td><td><code>uchar</code></td><td>0～255</td><td>普通彩色/灰度图</td></tr><tr><td><code>CV_8S</code></td><td><code>schar</code></td><td>-128～127</td><td>较少直接用于显示图像</td></tr><tr><td><code>CV_16U</code></td><td><code>ushort</code></td><td>0～65535</td><td>高位深图像、深度数据</td></tr><tr><td><code>CV_16S</code></td><td><code>short</code></td><td>-32768～32767</td><td>中间计算结果</td></tr><tr><td><code>CV_32F</code></td><td><code>float</code></td><td>浮点数</td><td>归一化、算法中间结果</td></tr><tr><td><code>CV_64F</code></td><td><code>double</code></td><td>双精度浮点</td><td>高精度计算</td></tr></table>
 <h3>5.3 类型不只是深度，还包含通道数</h3><p><code>CV_8UC3</code> 可以拆成：8U（每个通道 8 位无符号整数）+ C3（三个通道）。<code>CV_8UC1</code> 是单通道 8 位；<code>CV_32FC1</code> 是单通道 32 位浮点。</p>
 <div class="callout">一个 1920×1080 的 CV_8UC3 图像，未计行填充时，像素数据约为 1920 × 1080 × 3 = 6,220,800 字节，约 5.93 MiB。不是 JPEG 文件的磁盘大小。</div>
-<h3>5.4 归一化是什么？</h3><p>归一化是把数值映射到一个约定范围，例如把 0～255 转成 0～1：<code>float_value = uchar_value / 255.0f</code>。注意整数除法和浮点除法不同，C++ 中要确保除数或被除数是浮点数。</p>
+<h3>5.4 归一化：把不同刻度的数，换成同一把尺子</h3>
+<p class="lead">先别记公式。想象你在看一支温度计：一种温度计用 0～100 格表示，另一种用 0～1 表示。刻度不同，但指向的实际温度可以完全一样。<b>归一化做的就是“换刻度”，不是凭空改变数据代表的内容。</b></p>
+<div class="callout"><b>先建立一个画面：</b>8 位灰度像素像一盏有 256 档亮度的台灯。0 档是全黑，255 档是最亮。归一化到 0～1，就是不再说“开到第 128 档”，而是说“开到了最大亮度的 128/255，大约 50.2%”。</div>
+<figure id="normDemo">
+  <div class="controls"><label for="normValue">选择一个 8 位像素值</label><input id="normValue" type="range" min="0" max="255" value="128"><output id="normRaw">128</output></div>
+  <div class="grid2">
+    <div class="panel"><b>原始刻度：0～255</b><div id="normRawBar" style="height:28px;border-radius:6px;background:linear-gradient(90deg,#111827 0%,#111827 50%,#fff 50%);margin:12px 0"></div><div><strong id="normRawText" style="font-size:25px">128</strong><span style="color:var(--muted)"> / 255 档</span></div></div>
+    <div class="panel"><b>归一化刻度：0～1</b><div id="normBar" style="height:28px;border-radius:6px;background:linear-gradient(90deg,#2563eb 0%,#2563eb 50%,#e8edf5 50%);margin:12px 0"></div><div><strong id="normFloat" style="font-size:25px">0.5020</strong><span style="color:var(--muted)"> / 1.0</span></div></div>
+  </div>
+  <div class="panel" style="margin-top:12px"><b>它们表达的是同一个像素亮度</b><div style="display:flex;align-items:center;gap:14px;margin-top:10px"><div id="normSwatch" style="width:74px;height:54px;border:1px solid #9aa7b8;border-radius:8px;background:rgb(128,128,128)"></div><div><div id="normPercent" style="font-weight:700">约为最大值的 50.2%</div><small style="color:var(--muted)">左边和右边只是数字刻度不同，显示出来的灰色不应该改变。</small></div></div></div>
+  <figcaption>拖动滑块：观察 128/255 与 0.5020 的对应关系。归一化后的数值是“占满量程的比例”。</figcaption>
+</figure>
+<h4>为什么常见做法是除以 255？</h4>
+<p>因为 8 位无符号像素的最大值是 255。把每个数除以最大值，就能把整个范围按比例压到 0～1：</p>
+<table><tr><th>原始像素</th><th>计算</th><th>归一化结果</th><th>直观含义</th></tr><tr><td>0</td><td>0 ÷ 255</td><td>0.0</td><td>最大亮度的 0%</td></tr><tr><td>64</td><td>64 ÷ 255</td><td>约 0.251</td><td>约 25.1%</td></tr><tr><td>128</td><td>128 ÷ 255</td><td>约 0.502</td><td>约 50.2%</td></tr><tr><td>255</td><td>255 ÷ 255</td><td>1.0</td><td>最大亮度的 100%</td></tr></table>
+<h4>为什么不一直使用 0～255？</h4>
+<ul><li><b>统一尺度，便于比较：</b>8 位图像最大值是 255，16 位图像最大值可能是 65535。换成 0～1 后，它们都可以用“占自身量程的比例”来表达。</li><li><b>方便数学运算：</b>很多算法希望输入是浮点数，方便做加权、乘法、除法、滤波和连续数值计算。</li><li><b>避免把数据范围和数据含义混为一谈：</b>0.5 表示约一半量程，不再依赖原始数据究竟用 255 还是 65535 作为最大值。</li></ul>
+<div class="callout warn"><b>非常重要：归一化不等于增强图像。</b>把 128 改写成 0.502，并不会让图像更清晰、更亮，也不会增加图像细节。它只是改变数值的表示尺度。若归一化时使用了错误的最大值，或者做了截断，反而可能改变数据。</div>
+<h4>C++ 中最容易踩的坑：整数除法</h4>
+<p>如果两个操作数都是整数，C++ 会先做整数除法，再把结果赋给浮点变量。小数部分在除法时就已经丢掉了：</p>
+<pre><code>uchar pixel = 128;
+
+float wrong = pixel / 255;          // 整数除法：128 / 255 得到 0
+float right = pixel / 255.0f;       // 浮点除法：约 0.502
+float alsoRight = static_cast&lt;float&gt;(pixel) / 255;
+
+std::cout &lt;&lt; wrong &lt;&lt; "\\n";       // 0
+std::cout &lt;&lt; right &lt;&lt; "\\n";      // 0.501961</code></pre>
+<h4>在 OpenCV 中怎么做？</h4>
+<pre><code>// 原图是 CV_8UC1，像素范围通常为 0～255
+cv::Mat gray = cv::imread("gray.png", cv::IMREAD_GRAYSCALE);
+
+// 转成 CV_32F，并同时乘以 1/255：
+// dst = src * alpha + beta
+cv::Mat normalized;
+gray.convertTo(normalized, CV_32F, 1.0 / 255.0);
+
+// normalized 的类型是 CV_32FC1，数值范围约为 0～1
+std::cout &lt;&lt; normalized.type() &lt;&lt; '\\n';
+std::cout &lt;&lt; normalized.at&lt;float&gt;(0, 0) &lt;&lt; '\\n';</code></pre>
+<div class="callout good"><b>记住这三个层次：</b><br>① <code>convertTo(..., CV_32F)</code>：改变数据类型；<br>② 再乘 <code>1.0 / 255.0</code>：把数值范围缩放到 0～1；<br>③ 两步合起来才是这里说的“8 位像素归一化”。只转成 float，不会自动把 0～255 变成 0～1。</div>
+<h4>别把所有“归一化”都当成除以 255</h4>
+<p>“归一化”是一个更广义的词，具体公式要看目的。这里学习的是最常见的 <b>按固定最大值缩放（0～255 → 0～1）</b>。另外还会遇到：</p>
+<ul><li><b>Min-Max 归一化：</b>把当前数据的最小值映射到 0、最大值映射到 1，公式是 <code>(x - min) / (max - min)</code>。它会依赖当前数据集的 min/max。</li><li><b>标准化（Z-score）：</b>减去均值再除以标准差，让数据围绕 0 分布。它不是把数据压到 0～1。</li></ul>
+<p>所以看到“归一化”三个字时，先问一句：<b>用什么公式、映射到什么范围、为什么这样映射？</b> 不要只凭名字猜。</p>
 </section>
 
 <section class="chapter" id="matrix"><h2>06 · 为什么图像可以看成矩阵？</h2>
@@ -301,4 +346,33 @@ try {
   if (status) status.textContent = '3D 模块未能加载（可能是网络或 WebGL 限制）。不影响本教材：请继续使用下方 RGB 分量交互实验。';
   console.error('RGB 3D viewer failed:', e);
 }
-</script>\n</body></html>
+</script>\n<script>
+(function () {
+  const slider = document.getElementById('normValue');
+  if (!slider) return;
+  const raw = document.getElementById('normRaw');
+  const rawText = document.getElementById('normRawText');
+  const floatText = document.getElementById('normFloat');
+  const rawBar = document.getElementById('normRawBar');
+  const normBar = document.getElementById('normBar');
+  const swatch = document.getElementById('normSwatch');
+  const percent = document.getElementById('normPercent');
+  function update() {
+    const value = Number(slider.value);
+    const ratio = value / 255;
+    const pct = ratio * 100;
+    const color = 'rgb(' + value + ',' + value + ',' + value + ')';
+    raw.value = String(value);
+    raw.textContent = String(value);
+    rawText.textContent = String(value);
+    floatText.textContent = ratio.toFixed(4);
+    rawBar.style.background = 'linear-gradient(90deg,#111827 0%,#111827 ' + pct + '%,#e8edf5 ' + pct + '%,#e8edf5 100%)';
+    normBar.style.background = 'linear-gradient(90deg,#2563eb 0%,#2563eb ' + pct + '%,#e8edf5 ' + pct + '%,#e8edf5 100%)';
+    swatch.style.background = color;
+    percent.textContent = '约为最大值的 ' + pct.toFixed(1) + '%';
+  }
+  slider.addEventListener('input', update);
+  update();
+})();
+</script>
+</body></html>
