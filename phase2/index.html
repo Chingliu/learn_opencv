@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101c32">
+<title>第二阶段：经典图像处理算法 · OpenCV 学习中心</title>
+<meta name="description" content="从真实图像问题出发，学习如何选择滤波、边缘、阈值、形态学、轮廓、霍夫和模板匹配算法。">
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--surface:#111d31;--line:#263750;--text:#edf3fc;--muted:#9aabc2;--blue:#78a9ff;--cyan:#67d5d0;--green:#75d6a4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#1b3960 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{width:min(1080px,calc(100% - 36px));margin:auto}
+header{border-bottom:1px solid #ffffff18}.nav{height:62px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:14px}.nav a:hover,.link:hover{color:var(--blue)}
+.hero{padding:66px 0 42px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.16em;font-weight:700}h1{font-size:clamp(32px,5vw,52px);line-height:1.2;margin:12px 0 16px;letter-spacing:-.035em}.hero p{max-width:780px;color:#bdcadd;font-size:17px;margin:0}
+.callout{margin:22px 0 0;padding:16px 18px;border:1px solid #35547c;border-radius:12px;background:#142640;color:#d9e7fb}
+h2{font-size:24px;margin:32px 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 54px}
+.card{display:block;min-width:0;padding:20px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,var(--surface),#101a2b);transition:.18s}.card:hover{border-color:#648bc1;transform:translateY(-2px)}
+.num{font-size:11px;color:var(--cyan);letter-spacing:.12em}.card h3{font-size:19px;margin:7px 0}.card p{font-size:14px;color:var(--muted);margin:0}.question{display:block;margin-top:13px;padding-top:12px;border-top:1px solid #ffffff14;color:#b9d0f0;font-size:13px}
+footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:22px 0 30px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.hero{padding:46px 0 28px}.nav{height:auto;min-height:60px;gap:12px;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav"><a href="../index.html">← 返回 OpenCV 学习中心</a><span>PHASE 02 · IMAGE PROCESSING</span></div></header>
+<main class="wrap">
+<section class="hero">
+<div class="eyebrow">FROM IMAGE PROBLEMS TO ALGORITHM CHOICES</div>
+<h1>第二阶段：经典图像处理算法</h1>
+<p>真实项目里，通常不会有人告诉你“请使用 Canny”或“请使用中值滤波”。你拿到的是一张有噪声、光照不均、目标粘连或形状不清楚的图片。本阶段训练的是：先判断问题，再选择算法，并通过实验确认它是否真的解决了问题。</p>
+<div class="callout"><strong>本阶段的核心能力：</strong>看到图像现象，能提出合理的算法候选；知道每种算法为什么有效、需要什么输入、会产生什么输出，以及在哪些条件下会失败。</div>
+</section>
+<h2>八个专题，按处理任务逐步推进</h2>
+<div class="grid">
+<a class="card" href="./01-intensity-histogram.html"><span class="num">01 · IMAGE INTENSITY</span><h3>灰度化、直方图与对比度增强</h3><p>图像太暗、太亮或灰蒙蒙时，怎样判断问题并改善可观察性？</p><span class="question">先判断：信息真的缺失了，还是只是显示得不明显？ →</span></a>
+<a class="card" href="./02-filtering.html"><span class="num">02 · DENOISING</span><h3>滤波与降噪</h3><p>均值、高斯、中值、双边滤波分别适合什么噪声，代价是什么？</p><span class="question">先判断：噪声长什么样，细节需要保留到什么程度？ →</span></a>
+<a class="card" href="./03-edge-detection.html"><span class="num">03 · EDGE DETECTION</span><h3>边缘检测</h3><p>如何找到亮度变化明显的位置，并从中提取物体边界线索？</p><span class="question">先判断：要找的是亮度变化，还是已经分割好的物体边界？ →</span></a>
+<a class="card" href="./04-thresholding.html"><span class="num">04 · SEGMENTATION</span><h3>阈值分割</h3><p>怎样依据像素强度把目标与背景分开？固定阈值何时不够用？</p><span class="question">先判断：目标和背景在灰度/颜色上是否可区分？ →</span></a>
+<a class="card" href="./05-morphology.html"><span class="num">05 · MORPHOLOGY</span><h3>形态学操作</h3><p>如何清理小噪点、修补小孔、连接断裂区域或分开细小粘连？</p><span class="question">先判断：二值区域的形状问题是什么尺度？ →</span></a>
+<a class="card" href="./06-components-contours.html"><span class="num">06 · SHAPE ANALYSIS</span><h3>连通域、轮廓与形状分析</h3><p>怎样把像素区域转成一个个对象，并测量面积、周长和外接框？</p><span class="question">先判断：需要像素区域统计，还是边界几何描述？ →</span></a>
+<a class="card" href="./07-hough.html"><span class="num">07 · GEOMETRIC PRIMITIVES</span><h3>霍夫直线与圆检测</h3><p>当图像里有规则直线或圆形结构时，怎样从边缘点中找出它们？</p><span class="question">先判断：目标是否能用直线/圆这样的参数模型描述？ →</span></a>
+<a class="card" href="./08-template-matching.html"><span class="num">08 · TEMPLATE SEARCH</span><h3>模板匹配</h3><p>已知一个小图案时，怎样在大图中搜索它的位置？有哪些变化会让它失效？</p><span class="question">先判断：目标外观是否足够固定，尺度和角度是否变化？ →</span></a>
+</div>
+</main>
+<footer><div class="wrap">learn_opencv · 第二阶段 · 以问题驱动算法选择，以实验验证判断。</div></footer>
+</body>
+</html>
