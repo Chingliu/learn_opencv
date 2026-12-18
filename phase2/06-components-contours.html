@@ -91,7 +91,7 @@ int main() {
     // 输入约定：8-bit 单通道二值掩膜，白色(非零)为前景
     cv::Mat binary = cv::imread("mask.png", cv::IMREAD_GRAYSCALE);
     if (binary.empty()) {
-        std::cerr << "cannot open mask.png\\n";
+        std::cerr << "cannot open mask.png\n";
         return 1;
     }
 
@@ -100,7 +100,7 @@ int main() {
     int labelCount = cv::connectedComponentsWithStats(
         binary, labels, stats, centroids, 8, CV_32S
     );
-    std::cout << "foreground components: " << labelCount - 1 << "\\n";
+    std::cout << "foreground components: " << labelCount - 1 << "\n";
 
     for (int label = 1; label < labelCount; ++label) {
         int left = stats.at<int>(label, cv::CC_STAT_LEFT);
@@ -115,7 +115,7 @@ int main() {
                   << " area=" << area
                   << " box=(" << left << "," << top << ","
                   << width << "," << height << ")"
-                  << " center=(" << cx << "," << cy << ")\\n";
+                  << " center=(" << cx << "," << cy << ")\n";
     }
 
     // findContours 会把输入当作工作图像；clone 保留原始掩膜
@@ -143,7 +143,7 @@ int main() {
                   << " area=" << area
                   << " perimeter=" << perimeter
                   << " approx_vertices=" << polygon.size()
-                  << " parent=" << hierarchy[i][3] << "\\n";
+                  << " parent=" << hierarchy[i][3] << "\n";
 
         cv::drawContours(
             drawing, contours, static_cast<int>(i),
