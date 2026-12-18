@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>模板匹配 · OpenCV 第二阶段</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0;--blue:#78a9ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif}a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}.wrap{width:min(1000px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb;overflow-x:auto}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}.labgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12px;background:#0c1728;border-radius:8px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}@media(max-width:760px){.labgrid{grid-template-columns:1fr}}@media(max-width:520px){section{padding:16px}td,th{padding:7px;font-size:13px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<header class="wrap"><div class="eyebrow">08 · TEMPLATE MATCHING</div><h1>模板匹配：拿着局部样本去整张图里找位置</h1><p>产线上有一个尺寸固定、朝向固定的零件；桌面软件需要确认某个固定图标是否出现；质检程序想在大图中找到一个已知 Logo。你已经有一张目标小图，却不知道它在大图的哪个位置。模板匹配就是把小图放到大图的每个可能位置，计算相似程度，再找出最像的位置。</p></header>
+<main class="wrap">
+<section><h2>1. 先判断：模板匹配适不适合当前任务？</h2>
+<table><tr><th>现场现象 / 需求</th><th>候选方法</th><th>为什么考虑它</th><th>限制与替代思路</th></tr>
+<tr><td>固定 UI 图标在截图中的位置未知，尺寸和外观基本固定</td><td><code>matchTemplate()</code></td><td>已知局部图案，可逐位置比较</td><td>系统缩放、主题、字体渲染变化会降低相似度</td></tr>
+<tr><td>工位上的零件尺寸、朝向和拍摄条件稳定</td><td>归一化模板匹配</td><td>实现简单，直接给出候选矩形位置</td><td>反光、遮挡、旋转和尺度变化会使结果失效</td></tr>
+<tr><td>一张图里可能出现多个相同目标</td><td>响应图阈值 + 局部峰值抑制 / NMS</td><td>保留多个高分位置，再去掉重复框</td><td>重复纹理也会产生高分，阈值要用真实样本校准</td></tr>
+<tr><td>目标大小变化但方向基本固定</td><td>多尺度模板匹配</td><td>尝试多个模板缩放比例</td><td>计算量增加，仍不能自动适应任意旋转</td></tr>
+<tr><td>旋转、透视、遮挡或形变明显</td><td>ORB 等特征匹配、几何验证或目标检测模型</td><td>局部特征/学习特征更能适应外观变化</td><td>方案更复杂，需要特征匹配或模型推理</td></tr></table>
+<p class="callout"><strong>先记住：</strong>模板匹配回答“这个局部图案在什么位置与样本最相似？”。它不理解物体是什么，也不会自动适应任意尺度、角度和透视变化。不要因为手里有一张小图就强行使用它。</p></section>
+<section><h2>2. ELI5：像拿着一块透明拼图，在大图上逐格试放</h2>
+<p>想象你有一块印着特殊图案的透明小卡片（模板），还有一张很大的桌面照片（搜索图像）。你把小卡片从左上角开始，按像素一格一格移动。每到一个位置，就比较卡片和它下面那块照片有多像。相似度最高的位置，就是最值得检查的候选位置。</p>
+<p>程序会计算所有可放置位置，得到一张新小图，叫<strong>响应图（response map）</strong>：响应图中的每个像素，都代表模板放在搜索图像某个位置时的分数。模板是样本；搜索图像是大图；候选位置是模板左上角；响应图是所有试放结果的地图。</p>
+<p><strong>类比边界：</strong>真实计算不是人眼判断，而是按选定的数学公式计算像素差异或相关程度。不同公式的高分、低分含义并不相同。</p></section>
+<section><h2>3. 动手实验：移动模板，观察响应图和候选框</h2>
+<p>合成搜索图中藏有两个相似图案。左侧显示搜索图像和候选框，右侧显示响应图；越亮表示当前方法下越匹配。切换方法、门槛和目标亮度偏移，观察响应峰值与定位框变化。</p>
+<div class="controls"><label for="matchMethod">匹配方法 <select id="matchMethod"><option value="sqdiff">TM_SQDIFF_NORMED（越低越好）</option><option value="ccorr">TM_CCORR_NORMED（越高越好）</option><option value="ccoeff" selected>TM_CCOEFF_NORMED（越高越好）</option></select></label>
+<label for="matchThreshold">候选门槛 <input id="matchThreshold" type="range" min="55" max="98" value="82"><output id="matchThresholdValue">82%</output></label>
+<label for="brightnessOffset">目标亮度偏移 <input id="brightnessOffset" type="range" min="-45" max="45" value="0"><output id="brightnessOffsetValue">0</output></label><button id="matchReset" type="button">恢复默认参数</button></div>
+<div class="labgrid"><figure><figcaption>① 搜索图像（框出通过门槛的候选）</figcaption><canvas id="searchCanvas" width="252" height="180"></canvas></figure><figure><figcaption>② 响应图（越亮表示越匹配）</figcaption><canvas id="responseCanvas" width="240" height="168"></canvas></figure></div>
+<div class="stats"><div class="stat"><b id="bestScore">—</b><span>最佳位置的原始分数</span></div><div class="stat"><b id="bestLocation">—</b><span>模板左上角坐标 (x, y)</span></div><div class="stat"><b id="candidateCount">—</b><span>抑制重复后的候选数</span></div></div>
+<p id="matchStatus" class="result" aria-live="polite">正在计算模板匹配响应图。</p><p class="note">实验在小型灰度合成图上逐位置计算三种归一化方法，候选框使用局部峰值和邻域抑制。它解释核心比较过程，不是 OpenCV 的逐位实现或性能基准。</p></section>
+<section><h2>4. 响应图是什么？坐标为什么容易弄错？</h2>
+<p>设搜索图像宽高为 <code>W × H</code>，模板宽高为 <code>w × h</code>。模板必须完整落在搜索图像内，左上角候选坐标范围为 <code>x=0…W-w</code>、<code>y=0…H-h</code>。因此响应图尺寸是：</p>
+<div class="formula">result.cols = W - w + 1；result.rows = H - h + 1</div>
+<p>例如搜索图像 100×80，模板 13×9，响应图就是 88×72。响应图位置 (20,15) 对应原图中模板左上角 (20,15)，不是模板中心。画框时矩形宽高仍然是 13×9。</p>
+<h3>4.1 六种方法：越大越好，还是越小越好？</h3>
+<table><tr><th>OpenCV 方法</th><th>比较方式</th><th>最佳位置</th><th>直觉</th></tr>
+<tr><td><code>TM_SQDIFF</code></td><td>像素差平方和</td><td>最小值</td><td>逐像素差异越小越相似</td></tr><tr><td><code>TM_SQDIFF_NORMED</code></td><td>平方差和做能量归一化</td><td>最小值</td><td>差异越小越好</td></tr>
+<tr><td><code>TM_CCORR</code></td><td>像素乘积之和</td><td>最大值</td><td>同向响应越大，分数越高</td></tr><tr><td><code>TM_CCORR_NORMED</code></td><td>相关值按两块图案能量归一化</td><td>最大值</td><td>减弱整体能量差异</td></tr>
+<tr><td><code>TM_CCOEFF</code></td><td>各自减去均值后再相关</td><td>最大值</td><td>关注变化形状而非亮度基线</td></tr><tr><td><code>TM_CCOEFF_NORMED</code></td><td>均值中心化相关再归一化</td><td>最大值</td><td>对统一亮度偏移通常更稳健</td></tr></table>
+<p class="callout">记忆规则：只有两个 SQDIFF 方法是越小越匹配；另外四种越大越匹配。调用 <code>minMaxLoc()</code> 时不要不加判断地总取最大值。</p></section>
+<section><h2>5. 三类公式：差异、相关、去均值相关</h2>
+<h3>5.1 平方差：逐像素比较有多不一样</h3><div class="formula">R(x,y) = Σ [T(i,j) − I(x+i,y+j)]²</div>
+<p><code>T</code> 是模板像素，<code>I(x+i,y+j)</code> 是候选区域像素。遍历模板内所有像素求和；平方让正负差异不会互相抵消，因此最小值位置最好。比如模板 [10,20,30] 与候选 [11,18,31] 的平方差和是 <code>1²+(-2)²+1²=6</code>。</p>
+<h3>5.2 相关：两个图案是否一起高、一起低</h3><div class="formula">R(x,y) = Σ T(i,j) · I(x+i,y+j)</div>
+<p>未归一化相关容易受整体亮度和图案能量影响：同一个图案整体变亮，分数也可能变大。归一化版本用两块图案的能量进行缩放，让分数不再单纯随幅度增长。</p>
+<h3>5.3 系数相关：先减去平均亮度，再比较变化形状</h3><div class="formula">R(x,y) = Σ [T(i,j)−T̄] · [I(x+i,y+j)−Ī]</div>
+<p><code>T̄</code> 是模板平均值，<code>Ī</code> 是当前候选区域平均值。减去均值后，统一加上一个亮度常量不会改变中心化后的像素分布，因此 CCOEFF 对统一亮度偏移通常更有抵抗力。归一化版本再除以两块中心化数据的能量。</p>
+<p><strong>工程提醒：</strong>归一化不等于对所有光照变化免疫。局部阴影、非线性曝光、反光、对比度改变、遮挡和形变仍会破坏匹配。模板本身几乎没有纹理变化（方差接近零）时，系数相关也可能不稳定。</p></section>
+<section><h2>6. 单目标、多目标与重复框：为什么需要 NMS？</h2>
+<p>只关心一个目标时，常见做法是找最佳极值，再按业务阈值判断是否接受。若一张图可能出现多个目标，就要找出响应图中所有超过门槛的局部峰值。</p>
+<p>一个真实目标周围往往有一片相邻位置都很像，会产生一簇重叠矩形。<strong>非极大值抑制（NMS, Non-Maximum Suppression）</strong>先按分数排序，保留最好的框，再抑制与它高度重叠的框。本页实验采用邻域峰值抑制；实际项目可按矩形 IoU（交并比）做 NMS，并用验证集调整分数门槛与重叠阈值。</p>
+<h3>6.1 多尺度搜索</h3><p>目标可能是原尺寸的 0.8 倍或 1.2 倍时，可以缩放模板到多个尺寸，分别执行 <code>matchTemplate()</code>，再把各尺度坐标换算回原图并合并候选。尺度数量越多，计算量越大；这也不能自动解决任意旋转或透视变化。</p></section>
+<section><h2>7. C++ / OpenCV 实践</h2>
+<pre>#include &lt;opencv2/opencv.hpp&gt;
+#include &lt;iostream&gt;
+
+int main() {
+    cv::Mat search = cv::imread("search.png", cv::IMREAD_GRAYSCALE);
+    cv::Mat templ = cv::imread("template.png", cv::IMREAD_GRAYSCALE);
+    if (search.empty() || templ.empty()) {
+        std::cerr &lt;&lt; "cannot open input images\n";
+        return 1;
+    }
+    if (templ.cols &gt; search.cols || templ.rows &gt; search.rows) {
+        std::cerr &lt;&lt; "template must not be larger than search image\n";
+        return 1;
+    }
+
+    // 输入均为 CV_8UC1；result 是浮点响应矩阵
+    cv::Mat result;
+    const int method = cv::TM_CCOEFF_NORMED;
+    cv::matchTemplate(search, templ, result, method);
+
+    double minVal = 0.0, maxVal = 0.0;
+    cv::Point minLoc, maxLoc;
+    cv::minMaxLoc(result, &amp;minVal, &amp;maxVal, &amp;minLoc, &amp;maxLoc);
+
+    // SQDIFF 系列取最小值；其他方法取最大值
+    const bool sqDiff = (method == cv::TM_SQDIFF ||
+                         method == cv::TM_SQDIFF_NORMED);
+    const cv::Point bestLoc = sqDiff ? minLoc : maxLoc;
+    const double bestScore = sqDiff ? minVal : maxVal;
+
+    cv::Mat display = search.clone();
+    cv::rectangle(display,
+        cv::Rect(bestLoc.x, bestLoc.y, templ.cols, templ.rows),
+        cv::Scalar(255), 2);
+
+    // 仅为显示生成归一化副本；极值判断仍使用原始 result
+    cv::Mat responseView;
+    cv::normalize(result, responseView, 0, 255,
+                  cv::NORM_MINMAX, CV_8U);
+    cv::imwrite("match_location.png", display);
+    cv::imwrite("response_map.png", responseView);
+    std::cout &lt;&lt; "best=(" &lt;&lt; bestLoc.x &lt;&lt; ", " &lt;&lt; bestLoc.y
+              &lt;&lt; "), score=" &lt;&lt; bestScore &lt;&lt; "\n";
+    return 0;
+}</pre>
+<p><strong>输入输出：</strong>两张图读成 8-bit 单通道灰度图（<code>CV_8UC1</code>），模板不能大于搜索图。输出浮点响应矩阵，尺寸为 <code>(W-w+1) × (H-h+1)</code>。<code>minMaxLoc()</code> 返回最小/最大值及其坐标。</p>
+<p><strong>为何用 CCOEFF_NORMED：</strong>它通常较不容易受统一亮度基线影响，但不是万能光照校正。<code>normalize()</code> 只用于显示响应图；不要拿归一化后的图代替原始分数做业务判断。</p>
+<p><strong>编译运行：</strong>OpenCV 4.x，链接 core、imgproc、imgcodecs。准备 <code>search.png</code> 和 <code>template.png</code>，运行后查看两个输出图。若定位不准，先检查模板裁切、尺度、角度和光照。</p>
+<h3>7.1 多目标候选的贪心邻域抑制示意</h3>
+<pre>// 仅适用于分数越大越好的方法，例如 TM_CCOEFF_NORMED
+cv::Mat work = result.clone();
+const double threshold = 0.82;
+std::vector&lt;cv::Rect&gt; boxes;
+while (true) {
+    double minV = 0.0, maxV = 0.0;
+    cv::Point minP, maxP;
+    cv::minMaxLoc(work, &amp;minV, &amp;maxV, &amp;minP, &amp;maxP);
+    if (maxV &lt; threshold) break;
+    boxes.push_back(cv::Rect(maxP.x, maxP.y, templ.cols, templ.rows));
+
+    // 屏蔽该目标附近响应，避免同一目标反复入选
+    int x0 = std::max(0, maxP.x - templ.cols / 2);
+    int y0 = std::max(0, maxP.y - templ.rows / 2);
+    int x1 = std::min(work.cols, maxP.x + templ.cols / 2 + 1);
+    int y1 = std::min(work.rows, maxP.y + templ.rows / 2 + 1);
+    work(cv::Rect(x0, y0, x1-x0, y1-y0)).setTo(-1.0f);
+}</pre>
+<p class="note">这是便于理解的贪心邻域抑制，不是通用 NMS。它假设响应矩阵为浮点型、分数越大越好且负值可作屏蔽值；SQDIFF 要从最小值开始并用足够大的值屏蔽。生产代码还应限制候选数量并考虑框 IoU。</p></section>
+<section><h2>8. 失败边界与常见误区</h2><ul>
+<li><strong>模板比搜索图还大：</strong>没有合法放置位置，调用会失败；先检查宽高。</li>
+<li><strong>把响应图坐标当成中心点：</strong>响应坐标是模板左上角；画框时加模板宽高。</li>
+<li><strong>所有方法都取最大值：</strong>SQDIFF 系列越小越好，必须取最小值。</li>
+<li><strong>只看最大分数：</strong>重复纹理也可能高分；观察次佳候选、位置和业务几何约束。</li>
+<li><strong>以为归一化能处理任意光照：</strong>归一化主要调整能量尺度；CCOEFF 去均值对统一偏移更稳健，但局部阴影、反光和对比度变化仍会失败。</li>
+<li><strong>目标尺寸变化却只匹配一次：</strong>模板不会自动缩放；可做多尺度搜索或改用特征匹配。</li>
+<li><strong>旋转、透视变化明显：</strong>像素布局不再对齐，可考虑 ORB 特征匹配、单应性验证或透视矫正。</li>
+<li><strong>目标被遮挡或形变：</strong>整体比较容易失败，可考虑局部特征或检测模型。</li>
+<li><strong>模板包含太多背景：</strong>背景变化会主导分数；裁出稳定且有区分度的区域。</li>
+<li><strong>模板几乎纯色：</strong>缺少结构，很多位置会得到相近响应；系数相关在模板方差接近零时尤其不稳定。</li>
+<li><strong>多目标时把所有高分位置都画框：</strong>同一目标会产生大量重叠框，需要峰值抑制或 IoU-NMS。</li>
+<li><strong>输入类型/通道不匹配：</strong>搜索图与模板需要兼容的数据类型和通道数。可先统一灰度；彩色匹配时各通道都参与计算。</li>
+</ul></section>
+<section><h2>9. 真实任务中的组合方式</h2>
+<p><strong>固定 UI 图标定位：</strong>截图 → 裁剪稳定模板（避开动态文字/阴影）→ 统一尺度和颜色空间 → <code>matchTemplate()</code> → 极值与分数阈值 → 检查周边布局 → 返回位置。若系统缩放、主题经常变化，应考虑多模板或特征方法。</p>
+<p><strong>固定工位零件有无检测：</strong>相机采图 → ROI 限定工位 → 灰度/亮度预处理 → 模板匹配 → 多候选抑制 → 尺寸、位置、间距和工位状态校验。用不同批次、光照和背景的真实图片统计误检与漏检，不能凭一张演示图定阈值。</p>
+<p><strong>Logo 搜索：</strong>估计尺度范围 → 多尺度匹配 → 将候选换算回原图坐标 → 合并重复框 → 结合周围文字/布局复核。若可能任意旋转或遮挡，特征匹配通常更合适。</p>
+<p class="callout"><strong>选择口诀：</strong>外观、尺寸、方向都稳定，先试模板匹配；只变亮度基线，可比较 CCOEFF_NORMED；多个目标要处理峰值和重复框；尺度变化可多尺度搜索；旋转、透视和遮挡明显，优先评估特征匹配或检测模型。</p></section>
+<section><h2>10. 理解检查</h2>
+<p><strong>题目一：</strong>搜索图像 320×240，模板 21×15。响应图尺寸是多少？响应图位置 (50,30) 对应原图矩形的左上角是什么？</p><details><summary>查看参考思路</summary><p>响应图为 (320−21+1)×(240−15+1)，即 300×226。(50,30) 就是模板左上角；矩形宽 21、高 15，右下边界为 (71,45)，不包含边界点。</p></details>
+<p><strong>题目二：</strong>SQDIFF_NORMED 与 CCOEFF_NORMED 分别取 minLoc 还是 maxLoc？</p><details><summary>查看参考思路</summary><p>SQDIFF_NORMED 取 minLoc，平方差越小越相似；CCOEFF_NORMED 取 maxLoc，中心化相关越大越相似。</p></details>
+<p><strong>题目三：</strong>目标只发生统一亮度增加，形状和细节不变，哪类方法通常更值得优先比较？为什么仍不能保证成功？</p><details><summary>查看参考思路</summary><p>可优先比较 CCOEFF_NORMED。它分别减去模板和候选区域均值，能抵消统一亮度偏移；但局部阴影、反光、对比度改变和遮挡并非统一偏移。</p></details>
+<p><strong>题目四：</strong>图中有 5 个相同图标，响应图却在每个图标周围产生许多相邻高分点。一次 minMaxLoc() 能找到 5 个吗？</p><details><summary>查看参考思路</summary><p>不能，一次只给出全局一个极值。要反复提取超过阈值的局部峰值，并抑制已选峰值周围响应；也可对候选框做 IoU-NMS。</p></details>
+<p><strong>动手任务：</strong>截取一个纹理明显的固定图标作为模板，准备原始外观、整体变亮、缩小 20% 三张搜索图。分别运行三种归一化方法，记录最佳分数和定位误差，解释变化来自亮度、尺度还是像素未对齐。</p></section>
+</main>
+<script>
+(function(){
+  var SW=84,SH=60,TW=11,TH=9,search=new Float32Array(SW*SH),templ=new Float32Array(TW*TH);
+  var searchCanvas=document.getElementById('searchCanvas'),responseCanvas=document.getElementById('responseCanvas');
+  var sc=searchCanvas.getContext('2d'),rc=responseCanvas.getContext('2d');
+  function pattern(x,y){return (x===0||x===TW-1||y===0||y===TH-1)?225:((x===5||y===4)?45:((x===y||x+y===TW-1)?175:90));}
+  function makeData(){
+    for(var y=0;y<TH;y++)for(var x=0;x<TW;x++)templ[y*TW+x]=pattern(x,y);
+    for(var yy=0;yy<SH;yy++)for(var xx=0;xx<SW;xx++){var n=((xx*17+yy*31+xx*yy*7)%23)-11;search[yy*SW+xx]=Math.max(0,Math.min(255,24+n));}
+    [[19,14],[56,38]].forEach(function(pos,index){for(var y=0;y<TH;y++)for(var x=0;x<TW;x++){var v=templ[y*TW+x]+(index&&((x+y)%4===0)?12:0);search[(pos[1]+y)*SW+pos[0]+x]=v;}});
+  }
+  function scoreAt(x,y,method){
+    var st=0,si=0,stt=0,sii=0,sti=0,sd=0,n=TW*TH;
+    for(var j=0;j<TH;j++)for(var i=0;i<TW;i++){var t=templ[j*TW+i],v=search[(y+j)*SW+x+i],d=t-v;st+=t;si+=v;stt+=t*t;sii+=v*v;sti+=t*v;sd+=d*d;}
+    if(method==='sqdiff')return sd/Math.sqrt(Math.max(1,stt*sii));
+    if(method==='ccorr')return sti/Math.sqrt(Math.max(1,stt*sii));
+    var cov=sti-st*si/n,vt=stt-st*st/n,vi=sii-si*si/n;
+    return cov/Math.sqrt(Math.max(1e-9,vt*vi));
+  }
+  function drawArray(ctx,arr,w,h){
+    var im=ctx.createImageData(w,h);for(var i=0;i<arr.length;i++){var v=Math.max(0,Math.min(255,Math.round(arr[i]))),p=i*4;im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}
+    var tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;tmp.getContext('2d').putImageData(im,0,0);ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.drawImage(tmp,0,0,ctx.canvas.width,ctx.canvas.height);
+  }
+  function render(){
+    makeData();
+    var method=document.getElementById('matchMethod').value,threshold=Number(document.getElementById('matchThreshold').value)/100,offset=Number(document.getElementById('brightnessOffset').value);
+    [[19,14],[56,38]].forEach(function(pos){for(var y=0;y<TH;y++)for(var x=0;x<TW;x++){var k=(pos[1]+y)*SW+pos[0]+x;search[k]=Math.max(0,Math.min(255,search[k]+offset));}});
+    var RW=SW-TW+1,RH=SH-TH+1,res=new Float32Array(RW*RH),min=Infinity,max=-Infinity,minX=0,minY=0,maxX=0,maxY=0;
+    for(var y=0;y<RH;y++)for(var x=0;x<RW;x++){var v=scoreAt(x,y,method),k=y*RW+x;res[k]=v;if(v<min){min=v;minX=x;minY=y;}if(v>max){max=v;maxX=x;maxY=y;}}
+    function quality(v){return method==='sqdiff'?Math.max(0,Math.min(1,1-v)):Math.max(0,Math.min(1,(v+1)/2));}
+    var candidates=[];
+    for(var yy=1;yy<RH-1;yy++)for(var xx=1;xx<RW-1;xx++){var v=res[yy*RW+xx],q=quality(v);if(q<threshold)continue;var peak=true;
+      for(var dy=-1;dy<=1&&peak;dy++)for(var dx=-1;dx<=1;dx++){var other=res[(yy+dy)*RW+xx+dx];if((method==='sqdiff'&&other<v)||(method!=='sqdiff'&&other>v)){peak=false;break;}}
+      if(peak)candidates.push({x:xx,y:yy,v:v,q:q});
+    }
+    candidates.sort(function(a,b){return b.q-a.q;});var kept=[];
+    for(var c=0;c<candidates.length;c++){var cur=candidates[c],far=true;for(var z=0;z<kept.length;z++){if(Math.abs(cur.x-kept[z].x)<TW&&Math.abs(cur.y-kept[z].y)<TH){far=false;break;}}if(far)kept.push(cur);if(kept.length>=8)break;}
+    drawArray(sc,search,SW,SH);sc.strokeStyle='#67d5d0';sc.lineWidth=1.2;kept.forEach(function(c){sc.strokeRect(c.x,c.y,TW,TH);});
+    var ri=rc.createImageData(RW,RH);for(var i=0;i<res.length;i++){var q=quality(res[i]),v=Math.round(q*255),p=i*4;ri.data[p]=v;ri.data[p+1]=Math.round(v*.92);ri.data[p+2]=Math.min(255,v+18);ri.data[p+3]=255;}
+    var rt=document.createElement('canvas');rt.width=RW;rt.height=RH;rt.getContext('2d').putImageData(ri,0,0);rc.imageSmoothingEnabled=false;rc.clearRect(0,0,responseCanvas.width,responseCanvas.height);rc.drawImage(rt,0,0,responseCanvas.width,responseCanvas.height);
+    var bx=method==='sqdiff'?minX:maxX,by=method==='sqdiff'?minY:maxY,best=method==='sqdiff'?min:max;
+    document.getElementById('bestScore').textContent=best.toFixed(4);document.getElementById('bestLocation').textContent=bx+', '+by;document.getElementById('candidateCount').textContent=kept.length;
+    document.getElementById('matchThresholdValue').textContent=Math.round(threshold*100)+'%';document.getElementById('brightnessOffsetValue').textContent=(offset>0?'+':'')+offset;
+    document.getElementById('matchStatus').textContent='最佳候选质量显示值 '+(quality(best)*100).toFixed(1)+'%；当前门槛 '+Math.round(threshold*100)+'%，邻域抑制后保留 '+kept.length+' 个候选。原始分数方向：'+(method==='sqdiff'?'越低越好':'越高越好')+'。';
+  }
+  ['matchMethod','matchThreshold','brightnessOffset'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
+  document.getElementById('matchReset').addEventListener('click',function(){document.getElementById('matchMethod').value='ccoeff';document.getElementById('matchThreshold').value=82;document.getElementById('brightnessOffset').value=0;render();});
+  render();
+})();
+</script></body></html>
