@@ -295,19 +295,20 @@ try {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const rgbGroup=new THREE.Group();scene.add(rgbGroup);
   const cloud = new THREE.Points(geometry, new THREE.PointsMaterial({
     size: 0.052, vertexColors: true, sizeAttenuation: true
   }));
-  scene.add(cloud);
+  rgbGroup.add(cloud);
 
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(2, 2, 2)),
     new THREE.LineBasicMaterial({ color: 0x53647d })
   );
-  scene.add(edges);
-  const axes = new THREE.AxesHelper(1.45);scene.add(axes);
+  rgbGroup.add(edges);
+  const axes = new THREE.AxesHelper(1.45);rgbGroup.add(axes);
   const marker=new THREE.Mesh(new THREE.SphereGeometry(0.075,18,18),new THREE.MeshBasicMaterial({color:0xffffff}));
-  const ring=new THREE.Mesh(new THREE.SphereGeometry(0.095,18,18),new THREE.MeshBasicMaterial({color:0x172033,wireframe:true}));scene.add(marker,ring);
+  const ring=new THREE.Mesh(new THREE.SphereGeometry(0.095,18,18),new THREE.MeshBasicMaterial({color:0x172033,wireframe:true}));rgbGroup.add(marker,ring);
   function setRgb(r,g,b){const x=r/255*2-1,y=g/255*2-1,z=b/255*2-1;marker.position.set(x,y,z);ring.position.copy(marker.position);marker.material.color.setRGB(r/255,g/255,b/255);}
   setRgb(255,0,0);
   const locate=document.getElementById('locateRgb');if(locate)locate.addEventListener('click',()=>{const n=id=>Math.max(0,Math.min(255,Number(document.getElementById(id).value)||0));setRgb(n('pointR'),n('pointG'),n('pointB'));});
@@ -349,9 +350,7 @@ try {
 
   let animationId=0,disposed=false;
   function animate(){if(disposed)return;animationId=requestAnimationFrame(animate);
-    cloud.rotation.set(rotX, rotY, 0);
-    edges.rotation.set(rotX, rotY, 0);
-    axes.rotation.set(rotX, rotY, 0);
+    rgbGroup.rotation.set(rotX,rotY,0);
     camera.position.set(
       distance * Math.sin(rotY) * Math.cos(rotX),
       distance * Math.sin(rotX),
