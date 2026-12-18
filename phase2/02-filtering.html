@@ -47,12 +47,8 @@ canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px
 </div>
 <p class="pixel-note">记住一句话：均值/高斯是在“算平均”，中值是在“取中间”，双边是在“挑相似的邻居再平均”。</p></section>
 <section><h2>5. 动手实验：同一张图，处理前后并排看</h2>
-<h3>均值滤波：邻居投票取平均</h3><p>把中心像素周围一个小方格里的数加起来，再除以像素个数。一个亮点会被周围正常值拉下来，但边缘两侧的像素也会互相“串味”。</p>
-<h3>高斯滤波：近邻说话声音更大</h3><p>它也看邻域，但不是每个邻居一票。离中心越近，通常权重越大。权重来自高斯函数，归一化后总和为 1，因此在理想内部区域不会凭空改变恒定亮度。</p>
-<h3>中值滤波：排队后取中间那个</h3><p>例如邻域像素是 [10, 11, 12, 13, 250]，平均值是 59.2，中值是 12。孤立的 250 不会把中值拖高，所以中值滤波常用于椒盐噪声。</p>
-<h3>双边滤波：远近和颜色都要相似</h3><p>它同时考虑空间距离和像素值差异。离得近但跨越强边缘的像素，可能因为亮度差太大而获得很小权重。它是“尽量保边”的平滑方法，不是保证边缘完全不变。</p>
-<p class="canvas-note">类比边界：这些“投票”描述的是邻域加权规则；真实计算发生在每个像素邻域上，边界处还涉及图像边界处理方式。</p></section>
-<section><h2>4. 动手实验：看同一张图在不同滤波下的变化</h2>
+</section>
+<section><h2>5. 动手实验：看同一张图在不同滤波下的变化</h2>
 <p>下面是浏览器生成的示意图：背景有灰度渐变，中央有一条黑白边界和一条细线，并叠加可调强度的随机噪声。它不是相机实拍数据，目的是让你观察平滑、保边和细节损失之间的关系。</p>
 <div class="lab-controls"><label for="noise">噪声强度 <input id="noise" type="range" min="0" max="100" value="35"><output id="noiseValue">35</output></label>
 <label for="method">滤波方法 <select id="method"><option value="none">不滤波</option><option value="mean">均值（3×3）</option><option value="gaussian">高斯（3×3）</option><option value="median">中值（3×3）</option><option value="bilateral">双边（简化示意）</option></select></label><button id="regenerate" type="button">重新生成噪声</button></div>
