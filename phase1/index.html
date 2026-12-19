@@ -1,405 +1,493 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f2447">
 <title>OpenCV 第一阶段：从零理解图像与 cv::Mat</title>
-<style>
-:root{--bg:#f5f7fb;--paper:#fff;--ink:#182230;--muted:#617084;--line:#dce3ed;--blue:#2459c4;--soft:#eaf0ff;--green:#16794b;--orange:#a65b12;--shadow:0 8px 28px #1d35570d}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.78 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-header{background:linear-gradient(120deg,#10264c,#2459c4);color:white;padding:42px max(22px,calc((100% - 1120px)/2)) 36px}
-header .eyebrow{opacity:.8;letter-spacing:.12em;font-size:12px}h1{font-size:clamp(28px,4vw,44px);line-height:1.2;margin:12px 0}header p{max-width:780px;color:#e2eaff}
-.layout{max-width:1440px;margin:auto;display:grid;grid-template-columns:260px minmax(0,850px);gap:28px;padding:28px 20px}
-nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
-nav strong{display:block;margin-bottom:10px}nav a{display:block;text-decoration:none;color:var(--muted);padding:5px 8px;border-radius:7px;font-size:14px}nav a:hover{background:var(--soft);color:var(--blue)}
-main{min-width:0}.chapter{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,4vw,36px);margin-bottom:22px;box-shadow:var(--shadow)}
-h2{font-size:26px;line-height:1.3;margin:0 0 18px}h3{font-size:19px;margin:26px 0 8px}h4{margin:18px 0 6px}p{margin:10px 0} .lead{font-size:18px;color:#34445a}
-.callout{border-left:4px solid var(--blue);background:var(--soft);padding:12px 16px;border-radius:0 9px 9px 0;margin:16px 0}
-.warn{border-left-color:#d18a28;background:#fff6e8}.good{border-left-color:#209765;background:#edf9f2}
-figure{margin:18px 0;padding:14px;background:#f8faff;border:1px solid var(--line);border-radius:12px}figcaption{font-size:13px;color:var(--muted);margin-top:8px}
-canvas{width:100%;max-width:100%;height:auto;border:1px solid #cbd5e1;border-radius:8px;background:white;display:block}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
-.panel,figure{min-width:0}pre{max-width:100%}
-.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0}button{border:0;background:var(--blue);color:white;padding:9px 14px;border-radius:8px;cursor:pointer;font:inherit}button.secondary{background:#e8edf6;color:#23334b}input[type=range]{accent-color:var(--blue)}label{font-size:14px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}th,td{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}th{background:#f1f5fb}
-code{background:#eef2f7;padding:2px 5px;border-radius:4px;font-size:.92em}pre{overflow:auto;background:#101a2b;color:#e5edf8;padding:18px;border-radius:10px;font-size:13px;line-height:1.65}pre code{background:none;padding:0;color:inherit}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.panel{border:1px solid var(--line);padding:14px;border-radius:10px;min-width:0}
-.pixel{display:inline-block;width:22px;height:22px;border:1px solid #9aa7b8;vertical-align:middle}
-.tag{display:inline-block;background:#edf2fb;color:#31517f;border-radius:20px;padding:2px 9px;font-size:12px;margin:2px}
-.quiz{border:1px solid var(--line);padding:14px;border-radius:10px;margin:12px 0}.quiz button{margin:5px}.feedback{font-weight:600;margin-top:8px}
-footer{text-align:center;color:var(--muted);padding:20px}
-.site-return{max-width:1180px;margin:0 auto;padding:14px 24px 0;display:flex;align-items:center;gap:12px;font-size:14px}.site-return a{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--blue);font-weight:650;text-decoration:none}.site-return a:hover{background:var(--soft)}.site-return span{color:var(--muted)}
-@media(max-width:560px){.site-return{padding:10px 14px 0;flex-wrap:wrap}}
-@media(max-width:900px){.layout{grid-template-columns:1fr}nav{position:relative;top:0;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav strong{grid-column:1/-1}}
-@media(max-width:560px){.grid2{grid-template-columns:1fr}.chapter{padding:18px}nav{grid-template-columns:1fr}}
-.norm-bar{transition:background .12s}.norm-value{font-variant-numeric:tabular-nums}
-</style>
+<meta name="description" content="用一张真实样例图贯穿，理解采样、像素、颜色、位深、矩阵、cv::Mat、内存、ROI 与读写。">
+<link rel="stylesheet" href="assets/css/phase1.css">
 </head>
 <body>
-<div class="site-return"><a href="../index.html" aria-label="返回 OpenCV 学习中心首页">← 返回课程首页</a><span>OpenCV 学习中心 / 第一阶段</span></div>
-<header><div class="eyebrow">LEARN OPENCV · PHASE 1 · ZERO TO FOUNDATION</div><h1>先看懂图像，再学会 OpenCV</h1><p>一份面向零基础学习者的交互式教材：从现实世界的光与颜色，到像素、矩阵、内存，再到 C++ 中的 <code>cv::Mat</code>。不要求你有图形学或图像处理基础。</p><div><span class="tag">零基础</span><span class="tag">C++</span><span class="tag">OpenCV 4.x</span><span class="tag">交互图解</span></div></header>
-<div class="layout">
-<nav><strong>课程目录</strong>
-<a href="#map">学习地图</a><a href="#light">01 光、颜色与数字图像</a><a href="#pixel">02 像素、坐标与分辨率</a><a href="#gray">03 灰度与亮度</a><a href="#rgb">04 RGB、BGR 与通道</a><a href="#depth">05 位深、类型与范围</a><a href="#matrix">06 图像为什么是矩阵</a><a href="#mat">07 cv::Mat 核心结构</a><a href="#memory">08 内存、浅拷贝与 ROI</a><a href="#io">09 读写、显示与颜色转换</a><a href="#lab">10 综合实验</a><a href="#check">自测与验收</a></nav>
-<main>
-<section class="chapter" id="map"><h2>学习地图：这一阶段究竟要学会什么？</h2><p class="lead">你最终要建立一个稳定的 mental model：一张图片不是“一个文件图标”，而是一组有宽高、有数据类型、有通道、有内存布局的数字。</p>
-<div class="grid2"><div class="panel"><h3>现实世界</h3><p>光线照到物体，再进入相机传感器。传感器把光转换成电信号。</p></div><div class="panel"><h3>数字世界</h3><p>采样、量化后，图像成为离散像素；每个像素由一个或多个数字描述。</p></div><div class="panel"><h3>OpenCV 世界</h3><p><code>cv::Mat</code> 管理这些像素数据，并记录行列、类型、通道和内存步长。</p></div><div class="panel"><h3>C++ 工程世界</h3><p>你要理解数据所有权、共享内存、复制、ROI、生命周期和文件读写。</p></div></div>
-<div class="callout good"><b>本阶段完成标准：</b>给你一张图片，你能解释它的宽高、像素、通道、颜色顺序、数据类型、每个像素占多少字节；能用 C++ 读取、检查、访问、复制、裁剪并保存图像。</div>
-<p>建议用 7～10 天学习本教材。不要追求速度；每一节都先看图，再亲手运行实验。</p></section>
+<header class="p1-top"><div class="wrap">
+  <div class="crumb"><a href="../index.html">← 返回 OpenCV 学习中心</a><a href="../phase2/index.html">第二阶段 →</a></div>
+  <span class="chip">PHASE 01 · IMAGE DATA FOUNDATION</span>
+</div></header>
 
-<section class="chapter" id="light"><h2>01 · 从光和颜色，到数字图像</h2><div class="callout"><b>先用白话理解：</b>相机不是把现实中的物体“装进文件”，而是把画面切成小格，再给每格记录测量值：位置来自<strong>采样</strong>，数值来自<strong>量化</strong>。这两个步骤决定了图像能保留多少空间细节和数值层次。</div>
-<p>图像的起点不是电脑，而是光。我们看到一个红苹果，是因为苹果表面对不同波长的光有不同反射，进入眼睛后形成视觉感受。相机做类似的事：把光转换成可以记录的数字。</p>
-<h3>1.1 为什么颜色可以用数字表示？</h3><p>可见光是电磁波的一部分。人眼的颜色感知可以用多种方式描述。计算机最常见的屏幕颜色模型之一是 RGB：用红（Red）、绿（Green）、蓝（Blue）三个分量组合颜色。</p>
-<figure><canvas id="colorMix" width="700" height="260"></canvas><figcaption>交互实验：拖动三个分量，观察 RGB 混色。屏幕颜色是光的加色混合：三者都高时接近白色，都低时接近黑色。</figcaption><div class="controls"><label>R <input id="r" type="range" min="0" max="255" value="220"><output id="rv">220</output></label><label>G <input id="g" type="range" min="0" max="255" value="80"><output id="gv">80</output></label><label>B <input id="b" type="range" min="0" max="255" value="40"><output id="bv">40</output></label><span id="hex">#DC5028</span></div></figure>
-<h3>1.2 相机如何把连续世界变成离散数据？</h3><p>现实场景在空间和亮度上通常连续变化。数字图像需要做两件事：</p><ul><li><b>采样（Sampling）：</b>在空间位置上取样，决定像素网格有多密。</li><li><b>量化（Quantization）：</b>把测得的亮度/颜色值映射到有限的数字等级。</li></ul>
-<figure><canvas id="sampling" width="700" height="230"></canvas><figcaption>概念图：同一个圆形场景用不同密度的像素网格采样。网格越密，空间细节通常越丰富。</figcaption><div class="controls"><label>网格密度 <input id="gridDensity" type="range" min="5" max="32" value="14"></label></div></figure>
-<div class="callout warn"><b>注意：</b>像素更多不代表一定更清晰。镜头质量、对焦、运动模糊、噪声、压缩和显示尺寸都会影响最终观感。</div>
-<h3>1.3 图像文件不等于图像像素</h3><p>JPEG、PNG、BMP 是文件编码/存储格式。OpenCV 读取文件后，会把它解码成内存中的像素矩阵。JPEG 文件大小不能直接告诉你图像有多少像素，也不能告诉你解码后占多少内存。</p>
-</section>
-
-<section class="chapter" id="pixel"><h2>02 · 像素、坐标与分辨率</h2><div class="callout"><b>先用白话理解：</b>把照片想成一张棋盘：每个小格是一个像素，有自己的位置和颜色。放大照片看到的马赛克，就是这些格子。坐标弄反，会让裁剪、画框和像素访问落到错误位置。</div>
-<h3>2.1 像素是什么？</h3><p>像素（pixel）是数字图像网格中的一个采样单元。灰度图中，一个像素通常存一个亮度值；彩色图中，一个像素通常存多个颜色分量。</p>
-<figure><canvas id="pixelGrid" width="700" height="300"></canvas><figcaption>左边是放大后的像素网格；每个格子对应图像中的一个像素。点击格子查看坐标和值。</figcaption><p id="pixelInfo">点击左侧像素格查看信息。</p></figure>
-<h3>2.2 坐标：先记住 OpenCV 的访问顺序</h3><p>图像坐标通常以左上角为原点：向右是 x 方向，向下是 y 方向。OpenCV 的矩阵访问写作 <code>image.at&lt;类型&gt;(row, col)</code>，也就是先行（y），再列（x）。</p>
-<div class="callout"><b>关键对应：</b><code>col = x</code>，<code>row = y</code>。因此 <code>at(y, x)</code>，不是 <code>at(x, y)</code>。</div>
-<h3>2.3 宽、高、分辨率与宽高比</h3><p>一张 1920 × 1080 的图像，宽 1920 个像素、高 1080 个像素，总像素数为 2,073,600，通常称约 207 万像素。宽高比为 16:9。</p><p>分辨率描述像素数量，不等于物理尺寸。打印时还要考虑 DPI/PPI；同样 1920×1080 的图像可以打印成不同大小。</p>
-<table><tr><th>概念</th><th>含义</th><th>例子</th></tr><tr><td>宽 width</td><td>每行有多少像素</td><td>1920</td></tr><tr><td>高 height</td><td>有多少行</td><td>1080</td></tr><tr><td>总像素</td><td>width × height</td><td>2,073,600</td></tr><tr><td>宽高比</td><td>width : height</td><td>16:9</td></tr></table>
-</section>
-
-<section class="chapter" id="gray"><h2>03 · 灰度图与亮度</h2><div class="callout"><b>先用白话理解：</b>灰度图相当于暂时放下颜色身份，只留下每个位置从暗到亮的数值。它不是把 RGB 三个数字随便平均。许多边缘和阈值算法主要关心明暗变化，因此灰度能简化计算。</div><p>灰度图不保存彩色信息，每个像素用一个数值表达从黑到白的强度。常见 8 位灰度图的范围是 0～255：0 是黑，255 是白，中间值是不同程度的灰。</p>
-<figure><canvas id="grayRamp" width="700" height="180"></canvas><figcaption>灰度渐变：从 0 到 255。拖动下方滑块观察单个像素值对应的灰色。</figcaption><div class="controls"><label>像素值 <input id="grayValue" type="range" min="0" max="255" value="128"></label><output id="grayOut">128</output><span id="graySwatch" class="pixel"></span></div></figure>
-<h3>3.1 彩色转灰度为什么不是简单平均？</h3><p>常见灰度转换会考虑人眼对绿色更敏感、对蓝色相对不敏感。一个常见近似公式是：</p><p><code>Gray = 0.299 × R + 0.587 × G + 0.114 × B</code></p><p>例如纯红 (255,0,0) 转灰度约为 76；纯绿约为 150；纯蓝约为 29。三个颜色虽然 RGB 数值总量相同，但视觉亮度并不相同。</p>
-<div class="callout warn">灰度值是亮度/强度的工程表示，不等同于严格的物理亮度测量。不同颜色空间、传递函数和转换标准会影响结果。</div>
-<h3>3.2 OpenCV 转灰度</h3><pre><code>cv::Mat bgr = cv::imread("photo.jpg");
-cv::Mat gray;
-cv::cvtColor(bgr, gray, cv::COLOR_BGR2GRAY);</code></pre>
-<p>输入通常是三通道 BGR，输出是单通道灰度。转换后通道数变了，不能再用 <code>Vec3b</code> 读取灰度像素。</p>
-</section>
-
-<section class="chapter" id="rgb"><h2>04 · RGB、BGR 与通道</h2><div class="callout"><b>先用白话理解：</b>把一个像素想成三只独立调光旋钮：红、绿、蓝，每只从 0 到 255。三只旋钮的组合决定颜色。通道顺序弄错会变色，理解通道才能正确做颜色筛选和格式转换。</div>
-<h3>4.0 用三维空间理解 RGB 颜色立方体</h3><p>把 R、G、B 分别看作 x、y、z 三个轴，每个颜色就是立方体中的一个点。黑色位于 (0,0,0)，白色位于 (255,255,255)，三个轴的纯色端点分别是红、绿、蓝。拖动旋转观察颜色空间。这个模型帮助你理解“一个像素的颜色是多个分量共同决定的”。</p><figure><div id="rgb3d" style="width:100%;min-width:0;height:420px;background:#f3f6fb;border-radius:8px;position:relative;overflow:hidden"><div id="rgb3dStatus" style="padding:18px;color:#617084">正在加载 3D 颜色空间……若无法加载，下面的二维交互实验仍可正常使用。</div></div><div class="controls"><label>R <input id="pointR" type="number" min="0" max="255" value="255" style="width:70px"></label><label>G <input id="pointG" type="number" min="0" max="255" value="0" style="width:70px"></label><label>B <input id="pointB" type="number" min="0" max="255" value="0" style="width:70px"></label><button type="button" id="locateRgb">定位颜色</button><button type="button" class="secondary" id="resetRgbView">重置视角</button></div><figcaption>每个点的位置由 RGB 三个数值决定：R 映射到 x、G 映射到 y、B 映射到 z，并把 0～255 线性映射到 -1～+1。本模型表达数值通道空间，不是显示器真实的色彩管理空间。拖动旋转、滚轮缩放；需要浏览器能访问 jsDelivr CDN。</figcaption></figure>
-<h3>4.1 通道（Channel）是什么？</h3><p>通道可以理解为每个像素里的一组独立数值平面。三通道彩色图的每个像素有三个分量。RGB 是红绿蓝顺序；OpenCV 使用 <b>BGR</b> 作为很多默认彩色图像 API 的通道顺序。</p>
-<figure><canvas id="channels" width="700" height="280"></canvas><figcaption>一个像素的三个通道分量。下方展示同一组数值按 RGB 与 BGR 解释时的差异。</figcaption><div class="controls"><label>第 1 分量 <input id="c1" type="range" min="0" max="255" value="240"></label><label>第 2 分量 <input id="c2" type="range" min="0" max="255" value="100"></label><label>第 3 分量 <input id="c3" type="range" min="0" max="255" value="30"></label></div><div class="grid2"><div class="panel">按 RGB 解释：<span id="rgbBox" class="pixel"></span> <b id="rgbText"></b></div><div class="panel">按 BGR 解释：<span id="bgrBox" class="pixel"></span> <b id="bgrText"></b></div></div></figure>
-<h3>4.2 为什么 OpenCV 用 BGR？</h3><p>这是 OpenCV 历史接口约定。使用 <code>imread</code> 读取常见彩色图片后，默认得到 BGR 顺序。很多其他库和网页 CSS 使用 RGB。两边交换顺序时，图像可能出现明显偏色。</p>
-<table><tr><th>对象</th><th>常见顺序</th><th>访问示例</th></tr><tr><td>OpenCV 8-bit 彩色图</td><td>B, G, R</td><td><code>cv::Vec3b p = img.at&lt;cv::Vec3b&gt;(y,x)</code></td></tr><tr><td>网页 CSS</td><td>R, G, B</td><td><code>rgb(255,0,0)</code></td></tr><tr><td>灰度图</td><td>一个强度值</td><td><code>uchar v = gray.at&lt;uchar&gt;(y,x)</code></td></tr></table>
-<h3>4.3 HSV 是什么？</h3><p>HSV 把颜色表达为色相 H（大致是哪种颜色）、饱和度 S（颜色鲜艳程度）、明度 V（明暗程度）。它在按颜色范围分割物体时很有用，但不是“比 RGB 更真实”的颜色模型。OpenCV 8-bit HSV 的 H 通常使用 0～179，S/V 为 0～255；这是 OpenCV 的编码范围，不是所有软件通用的范围。</p>
-</section>
-
-<section class="chapter" id="depth"><h2>05 · 位深、数据类型与数值范围</h2><div class="callout"><b>先用白话理解：</b>数据类型像量杯的刻度和容量：有的只能装整数，有的能装小数；有的最大到 255，有的到 65535。类型决定数值范围、精度、内存占用，以及是否会溢出或截断。</div>
-<p>你已经知道像素存数字。接下来要问：每个数字能取多少种值？这由数据类型和位深决定。</p>
-<h3>5.1 8 位为什么是 0～255？</h3><p>一个 bit 只有 0 或 1 两种状态。8 个 bit 可以组合成 2⁸ = 256 种状态，因此无符号 8 位整数（uint8）范围是 0～255。</p>
-<figure><canvas id="bits" width="700" height="170"></canvas><figcaption>8 bit 共 8 个二进制位，每位 0/1，组合成 256 种可能数值。</figcaption><div class="controls"><label>数值 <input id="byteValue" type="range" min="0" max="255" value="173"></label><output id="byteOut">173</output><span id="binaryOut"></span></div></figure>
-<h3>5.2 OpenCV 常见深度</h3>
-<table><tr><th>OpenCV 类型宏</th><th>C++ 类型</th><th>单通道范围/特点</th><th>常见用途</th></tr><tr><td><code>CV_8U</code></td><td><code>uchar</code></td><td>0～255</td><td>普通彩色/灰度图</td></tr><tr><td><code>CV_8S</code></td><td><code>schar</code></td><td>-128～127</td><td>较少直接用于显示图像</td></tr><tr><td><code>CV_16U</code></td><td><code>ushort</code></td><td>0～65535</td><td>高位深图像、深度数据</td></tr><tr><td><code>CV_16S</code></td><td><code>short</code></td><td>-32768～32767</td><td>中间计算结果</td></tr><tr><td><code>CV_32F</code></td><td><code>float</code></td><td>浮点数</td><td>归一化、算法中间结果</td></tr><tr><td><code>CV_64F</code></td><td><code>double</code></td><td>双精度浮点</td><td>高精度计算</td></tr></table>
-<h3>5.3 类型不只是深度，还包含通道数</h3><p><code>CV_8UC3</code> 可以拆成：8U（每个通道 8 位无符号整数）+ C3（三个通道）。<code>CV_8UC1</code> 是单通道 8 位；<code>CV_32FC1</code> 是单通道 32 位浮点。</p>
-<div class="callout">一个 1920×1080 的 CV_8UC3 图像，未计行填充时，像素数据约为 1920 × 1080 × 3 = 6,220,800 字节，约 5.93 MiB。不是 JPEG 文件的磁盘大小。</div>
-<h3>5.4 归一化：把不同刻度的数，换成同一把尺子</h3>
-<p class="lead">先别记公式。想象你在看一支温度计：一种温度计用 0～100 格表示，另一种用 0～1 表示。刻度不同，但指向的实际温度可以完全一样。<b>归一化做的就是“换刻度”，不是凭空改变数据代表的内容。</b></p>
-<div class="callout"><b>先建立一个画面：</b>8 位灰度像素像一盏有 256 档亮度的台灯。0 档是全黑，255 档是最亮。归一化到 0～1，就是不再说“开到第 128 档”，而是说“开到了最大亮度的 128/255，大约 50.2%”。</div>
-<figure id="normDemo">
-  <div class="controls"><label for="normValue">选择一个 8 位像素值</label><input id="normValue" type="range" min="0" max="255" value="128"><output id="normRaw">128</output></div>
-  <div class="grid2">
-    <div class="panel"><b>原始刻度：0～255</b><div id="normRawBar" style="height:28px;border-radius:6px;background:linear-gradient(90deg,#111827 0%,#111827 50%,#fff 50%);margin:12px 0"></div><div><strong id="normRawText" style="font-size:25px">128</strong><span style="color:var(--muted)"> / 255 档</span></div></div>
-    <div class="panel"><b>归一化刻度：0～1</b><div id="normBar" style="height:28px;border-radius:6px;background:linear-gradient(90deg,#2563eb 0%,#2563eb 50%,#e8edf5 50%);margin:12px 0"></div><div><strong id="normFloat" style="font-size:25px">0.5020</strong><span style="color:var(--muted)"> / 1.0</span></div></div>
+<section class="p1-hero"><div class="wrap">
+  <div>
+    <div class="eyebrow">LEARN OPENCV · PHASE 01</div>
+    <h1>先看懂图像，<br>再学会 OpenCV</h1>
+    <p>这一页只做一件事：拿同一张真实照片，从光、像素、颜色、类型、矩阵一路看到 <code>cv::Mat</code> 的内存、ROI 与读写。每章先看图/动手，再看定义与 <code>C++</code> 代码。</p>
+    <div class="chips"><span>一张样例图贯穿</span><span>浏览器端交互实验</span><span>OpenCV 4.x · C++11</span><span>离线可用</span></div>
+    <div class="cta"><a class="p1-btn primary" href="#light">从第 01 章开始 ↓</a><a class="p1-btn ghost" href="#lab">直接给样例图“办身份证”</a><a class="p1-btn ghost" href="examples/01_image_basics.cpp">看 C++ 示例源码</a></div>
   </div>
-  <div class="panel" style="margin-top:12px"><b>它们表达的是同一个像素亮度</b><div style="display:flex;align-items:center;gap:14px;margin-top:10px"><div id="normSwatch" style="width:74px;height:54px;border:1px solid #9aa7b8;border-radius:8px;background:rgb(128,128,128)"></div><div><div id="normPercent" style="font-weight:700">约为最大值的 50.2%</div><small style="color:var(--muted)">左边和右边只是数字刻度不同，显示出来的灰色不应该改变。</small></div></div></div>
-  <figcaption>拖动滑块：观察 128/255 与 0.5020 的对应关系。归一化后的数值是“占满量程的比例”。</figcaption>
-</figure>
-<h4>为什么常见做法是除以 255？</h4>
-<p>因为 8 位无符号像素的最大值是 255。把每个数除以最大值，就能把整个范围按比例压到 0～1：</p>
-<table><tr><th>原始像素</th><th>计算</th><th>归一化结果</th><th>直观含义</th></tr><tr><td>0</td><td>0 ÷ 255</td><td>0.0</td><td>最大亮度的 0%</td></tr><tr><td>64</td><td>64 ÷ 255</td><td>约 0.251</td><td>约 25.1%</td></tr><tr><td>128</td><td>128 ÷ 255</td><td>约 0.502</td><td>约 50.2%</td></tr><tr><td>255</td><td>255 ÷ 255</td><td>1.0</td><td>最大亮度的 100%</td></tr></table>
-<h4>为什么不一直使用 0～255？</h4>
-<ul><li><b>统一尺度，便于比较：</b>8 位图像最大值是 255，16 位图像最大值可能是 65535。换成 0～1 后，它们都可以用“占自身量程的比例”来表达。</li><li><b>方便数学运算：</b>很多算法希望输入是浮点数，方便做加权、乘法、除法、滤波和连续数值计算。</li><li><b>避免把数据范围和数据含义混为一谈：</b>0.5 表示约一半量程，不再依赖原始数据究竟用 255 还是 65535 作为最大值。</li></ul>
-<div class="callout warn"><b>非常重要：归一化不等于增强图像。</b>把 128 改写成 0.502，并不会让图像更清晰、更亮，也不会增加图像细节。它只是改变数值的表示尺度。若归一化时使用了错误的最大值，或者做了截断，反而可能改变数据。</div>
-<h4>C++ 中最容易踩的坑：整数除法</h4>
-<p>如果两个操作数都是整数，C++ 会先做整数除法，再把结果赋给浮点变量。小数部分在除法时就已经丢掉了：</p>
-<pre><code>uchar pixel = 128;
+  <div class="p1-sample">
+    <span class="tag">样例图 A · 640×480 · CV_8UC3</span>
+    <img src="assets/img/sample.jpg" alt="彩色蔬菜水果摊位照片：红色番茄与辣椒、绿色蔬菜、橙色南瓜、蓝色箱子与价签文字">
+    <div class="cap">整页的交互都围绕这张真实照片展开：先采样、再点像素、看灰度/通道/HSV、量化、取 8×8 矩阵，最后算它的内存身份证。</div>
+  </div>
+</div></section>
 
-float wrong = pixel / 255;          // 整数除法：128 / 255 得到 0
-float right = pixel / 255.0f;       // 浮点除法：约 0.502
-float alsoRight = static_cast&lt;float&gt;(pixel) / 255;
+<div class="p1-layout">
+<aside class="p1-toc" aria-label="课程目录">
+<details open>
+<summary>课程目录（5 模块 · 10 章）</summary>
+<div>
+<div class="mod">模块一 · 图像从哪里来</div>
+<a href="#light">01 光、采样与数字图像</a>
+<a href="#pixel">02 像素、坐标与分辨率</a>
+<div class="mod">模块二 · 像素里存了什么</div>
+<a href="#gray">03 灰度与亮度</a>
+<a href="#rgb">04 RGB、BGR、HSV 与通道</a>
+<div class="mod">模块三 · 数值、类型与矩阵</div>
+<a href="#depth">05 位深、数据类型与归一化</a>
+<a href="#matrix">06 为什么图像是矩阵</a>
+<div class="mod">模块四 · cv::Mat 与内存</div>
+<a href="#mat">07 cv::Mat 核心结构</a>
+<a href="#memory">08 内存、拷贝与 ROI</a>
+<div class="mod">模块五 · 读写与综合</div>
+<a href="#io">09 读写、显示与颜色转换</a>
+<a href="#lab">10 综合实验：图像身份证</a>
+<a href="#check">自测与验收清单</a>
+</div>
+</details>
+</aside>
 
-std::cout &lt;&lt; wrong &lt;&lt; "\\n";       // 0
-std::cout &lt;&lt; right &lt;&lt; "\\n";      // 0.501961</code></pre>
-<h4>先做一个跨位深比较</h4><p>同一场景的 8 位像素 128 和 16 位像素 32768，数值不同，但分别约占各自满量程的一半。把它们按各自满量程缩放到 0～1，才可以比较相对比例。若业务有效范围不是整个类型范围，就不能机械地除以 255 或 65535。</p><div class="panel"><button type="button" id="normCompareBtn">比较 128/255 与 32768/65535</button><p id="normCompare" class="feedback">先预测：两个结果是否相等？</p></div><h4>在 OpenCV 中怎么做？</h4>
-<pre><code>// 原图是 CV_8UC1，像素范围通常为 0～255
-cv::Mat gray = cv::imread("gray.png", cv::IMREAD_GRAYSCALE);
-if (gray.empty()) {
-    std::cerr << "Cannot read gray.png" << std::endl;
-    return 1;
-}
-
-// 转成 CV_32F，并同时乘以 1/255：
-// dst = src * alpha + beta
-cv::Mat normalized;
-gray.convertTo(normalized, CV_32F, 1.0 / 255.0);
-
-// normalized 的类型是 CV_32FC1，数值范围约为 0～1
-std::cout &lt;&lt; normalized.type() &lt;&lt; '\\n';
-std::cout &lt;&lt; normalized.at&lt;float&gt;(0, 0) &lt;&lt; '\\n';</code></pre>
-<div class="callout good"><b>记住这三个层次：</b><br>① <code>convertTo(..., CV_32F)</code>：改变数据类型；<br>② 再乘 <code>1.0 / 255.0</code>：把数值范围缩放到 0～1；<br>③ 两步合起来才是这里说的“8 位像素归一化”。只转成 float，不会自动把 0～255 变成 0～1。</div>
-<h4>别把所有“归一化”都当成除以 255</h4>
-<p>“归一化”是一个更广义的词，具体公式要看目的。这里学习的是最常见的 <b>按固定最大值缩放（0～255 → 0～1）</b>。另外还会遇到：</p>
-<ul><li><b>Min-Max 归一化：</b>把当前数据的最小值映射到 0、最大值映射到 1，公式是 <code>(x - min) / (max - min)</code>。它会依赖当前数据集的 min/max。</li><li><b>标准化（Z-score）：</b>减去均值再除以标准差，让数据围绕 0 分布。它不是把数据压到 0～1。</li></ul>
-<p>所以看到“归一化”三个字时，先问一句：<b>用什么公式、映射到什么范围、为什么这样映射？</b> 不要只凭名字猜。</p>
+<main class="p1-main">
+<section class="p1-map" id="map">
+  <h2>学习地图：一张图走完五个问题</h2>
+  <p>不要把这些内容当成 API 清单。每章都回到同一张样例图 A，回答一个具体问题：数据从哪来？像素里存什么？数值怎么表示？在内存里怎么排？怎么读进来、改掉、写出去？</p>
+  <div class="p1-map-grid">
+    <a href="#light"><b>01 来源</b><small>光 → 采样/量化 → 像素</small></a>
+    <a href="#pixel"><b>02 坐标</b><small>(x,y) 与 row/col 别搞反</small></a>
+    <a href="#rgb"><b>03 颜色</b><small>灰度、BGR、HSV、通道</small></a>
+    <a href="#mat"><b>04 内存</b><small>Mat 头、step、拷贝、ROI</small></a>
+    <a href="#io"><b>05 读写</b><small>文件 ↔ 内存流水线</small></a>
+  </div>
+  <p class="lab-note">样例图来源：Dietmar Rabich / Wikimedia Commons，CC BY-SA 4.0（裁切为 640×480），详见 <a href="assets/img/CREDITS.md">CREDITS.md</a>。页面内所有交互在浏览器本地计算；C++ 示例才是 OpenCV 的真实输出。</p>
 </section>
 
-<section class="chapter" id="matrix"><h2>06 · 为什么图像可以看成矩阵？</h2><div class="callout"><b>先用白话理解：</b>把图片想成一张有行有列的电子表格。每个格子是一个像素；灰度图每格放一个数，彩色图每格放一组数。矩阵行列顺序就是像素组织方式。</div>
-<p>因为图像像素排列成规则的二维网格。灰度图可以看作一个二维数值矩阵；彩色图可以看作二维网格中每个位置保存一个三元组。</p>
-<figure><canvas id="matrixView" width="700" height="300"></canvas><figcaption>示意 4×5 灰度矩阵。每个格子是一个像素值；矩阵的行对应 y，列对应 x。</figcaption></figure>
-<h3>6.1 数学矩阵和图像矩阵的联系</h3><p>灰度图的像素值可以写成 A(y,x)。例如 3 行 4 列的矩阵，A(1,2) 是第 2 行第 3 列的值（从 0 开始计数）。彩色图的值还需要通道索引，例如 B(y,x,channel)。</p>
-<h3>6.2 为什么访问顺序是 row、col？</h3><p>OpenCV 的 <code>Mat</code> 是按行列组织的矩阵结构。常见二维访问接口先指定行，再指定列：<code>at&lt;uchar&gt;(row,col)</code>。如果把 x/y 与 row/col 混淆，轻则取错像素，重则越界。</p>
+<!-- 01 -->
+<section class="p1-chapter" id="light">
+  <div class="ch-no">01 · WHERE PIXELS COME FROM</div>
+  <h2>从光和颜色，到数字图像</h2>
+  <div class="p1-problem"><b>问题：</b>样例图放大 8 倍后为什么变成一块块色格？一张照片为什么能用一堆数字表示？</div>
+  <p class="p1-lead">真实世界的光是连续的，颜色有无限多种。要让计算机处理，必须先做两件事：<b>采样</b>（在空间上取点）和<b>量化</b>（把连续亮度/颜色切成有限档位）。</p>
+  <div class="callout"><b>白话：</b>把一张照片想成马赛克拼图——格子越密，细节越多；每个格子的颜色档位越多，色带越少。但格子再密，也不会凭空多出原图没有的细节。</div>
+
+  <div class="lab" data-lab="sampling">
+    <div class="lab-head"><b>实验：采样与量化</b><span>同一张样例图，切粗切细 + 降位深</span></div>
+    <div class="lab-controls">
+      <label>采样密度 <select id="sampGrid"><option value="1">1/1（原采样）</option><option value="2">1/2</option><option value="4" selected>1/4</option><option value="8">1/8</option></select></label>
+      <label>每通道位深 <select id="sampBits"><option value="8" selected>8 bit（256 级）</option><option value="4">4 bit（16 级）</option><option value="2">2 bit（4 级）</option><option value="1">1 bit（2 级）</option></select></label>
+    </div>
+    <div class="lab-canvas"><canvas id="labSampling" width="480" height="360"></canvas></div>
+    <div class="lab-status" id="sampStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>格子变大后的马赛克，以及位深降低后的色带。</span><span><b>发生了什么：</b>采样决定“有多少个点”，量化决定“每个点有多少种取值”。</span><span><b>边界：</b>采样/量化只损失信息，不能恢复原本没有的细节；高像素数也不等于清晰（还取决于镜头与对焦）。</span></div>
+  </div>
+
+  <h3>正式定义</h3>
+  <ul>
+    <li><b>像素（Pixel）</b>：图像采样后的最小格子，记录一个或几个数值（灰度/通道值）。</li>
+    <li><b>采样（Sampling）</b>：把连续空间按网格取点；640×480 表示宽 640 个点、高 480 个点，共 307,200 像素。</li>
+    <li><b>量化（Quantization）</b>：把每个通道的连续值切成有限档位；8 bit = 256 级（0–255）。</li>
+    <li><b>图像文件 ≠ 像素</b>：JPEG/PNG 是编码后的字节流，<code>imread</code> 解码后才得到像素矩阵。</li>
+  </ul>
+  <div class="mini-quiz"><b>即时检查</b><p>把 640×480 的图按 1/4 采样、再按 1/2 放大显示，像素数和观感会怎样变化？</p><details><summary>查看思路</summary><p>采样点变成 160×120 = 19,200 个，放大只是把每个点铺成更大的格子，不会增加细节，所以出现明显马赛克。若再降到 2 bit，还会出现色带。</p></details></div>
 </section>
 
-<section class="chapter" id="mat"><h2>07 · cv::Mat：OpenCV 图像数据的核心容器</h2><div class="callout"><b>先用白话理解：</b><code>cv::Mat</code> 不只是像素数组，更像一张“数据说明卡”：记录行列、类型、数据地址和每行跨度。理解它的描述信息与像素数据，才能安全访问、传递和共享图像。</div>
-<p><code>cv::Mat</code> 是 OpenCV 最常用的多维数组/矩阵类。对初学者而言，先把它理解成一个“带有描述信息、并能管理像素内存的对象”。</p>
-<h3>7.1 Mat 记录了什么？</h3>
-<ul><li>行数 <code>rows</code>、列数 <code>cols</code>；</li><li>元素类型与通道数 <code>type()</code>、<code>depth()</code>、<code>channels()</code>；</li><li>每行跨越的字节数 <code>step</code>；</li><li>像素数据地址 <code>data</code>；</li><li>数据引用计数与内存管理信息（通常由 OpenCV 管理）。</li></ul>
-<pre><code>cv::Mat image = cv::imread("photo.jpg");
-if (image.empty()) {
-    std::cerr << "图片读取失败\n";
-    return 1;
-}
-std::cout << "rows=" << image.rows
-          << ", cols=" << image.cols
-          << ", channels=" << image.channels()
-          << ", depth=" << image.depth()
-          << ", type=" << image.type()
-          << ", elemSize=" << image.elemSize()
-          << ", step=" << image.step << '\n';</code></pre>
-<h3>7.2 rows 和 cols 不要搞反</h3><p><code>rows</code> 是高度，<code>cols</code> 是宽度。构造时常见写法是 <code>cv::Mat(height, width, type)</code>。这和很多图形界面 API 使用 width、height 的参数顺序不同，要特别留意。</p>
-<h3>7.3 常见像素访问方式</h3>
-<pre><code>// 8 位单通道灰度图
-uchar grayValue = gray.at&lt;uchar&gt;(y, x);
+<!-- 02 -->
+<section class="p1-chapter" id="pixel">
+  <div class="ch-no">02 · PIXELS & COORDINATES</div>
+  <h2>像素、坐标与分辨率</h2>
+  <div class="p1-problem"><b>问题：</b>想改“第 3 行、第 5 列”的像素，写成 <code>img.at&lt;Vec3b&gt;(5, 3)</code>，为什么变的是另一个位置？</div>
+  <p class="p1-lead">OpenCV 的像素访问顺序是 <code>at(y, x)</code>：<b>先 row（行，y），后 col（列，x）</b>。因为图像在内存里按行存储，<code>rows</code> 是高度，<code>cols</code> 是宽度。</p>
 
-// 8 位三通道 BGR 图
-cv::Vec3b bgr = color.at&lt;cv::Vec3b&gt;(y, x);
-uchar blue  = bgr[0];
-uchar green = bgr[1];
-uchar red   = bgr[2];
+  <div class="lab" data-lab="pixel">
+    <div class="lab-head"><b>实验：真实像素检查器</b><span>在样例图上移动/点击鼠标</span></div>
+    <div class="lab-grid">
+      <div class="lab-canvas"><canvas id="labPixel" width="480" height="360"></canvas></div>
+      <div class="lab-canvas"><canvas id="labPixelZoom" width="160" height="160"></canvas><p class="lab-note">中心像素周围 8×8 放大；白框为当前像素。</p></div>
+    </div>
+    <div class="lab-status" id="labPixelStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>鼠标位置的 x/y、row/col，以及 BGR 三个数。</span><span><b>发生了什么：</b><code>at(y,x)</code> 中第一个参数是行（y），第二个才是列（x）。</span><span><b>边界：</b>越界访问不会自动报错（可能崩溃或读到垃圾值），要自己保证 0≤y&lt;rows、0≤x&lt;cols。</span></div>
+  </div>
 
-// 写入像素
-gray.at&lt;uchar&gt;(y, x) = 128;
-color.at&lt;cv::Vec3b&gt;(y, x) = cv::Vec3b(255, 0, 0); // 蓝色，不是红色</code></pre>
-<div class="callout warn"><b>常见错误：</b>用 <code>Vec3b</code> 读取单通道图；用 <code>uchar</code> 读取三通道像素；把 BGR 当 RGB；把 x,y 顺序传给 row,col；访问超出图像范围的坐标。</div>
-<h3>7.4 Mat 头部信息与像素数据不是一回事</h3><div class="grid2"><div class="panel"><b>Mat 对象（头部）</b><p>rows、cols、type、step、data 等描述信息。</p></div><div class="panel"><b>像素数据（内存）</b><p>真正存放 B、G、R 等分量的字节，由 data 指针定位。</p></div></div><div class="callout warn"><b>注意：</b><code>sizeof(cv::Mat)</code> 不是图像像素数据大小。估算像素存储应结合 <code>total()</code>、<code>elemSize()</code> 和 <code>step</code>；ROI 可能不是连续内存。</div></section>
-
-<section class="chapter" id="memory"><h2>08 · 内存、浅拷贝、深拷贝与 ROI</h2><div class="callout"><b>先用白话理解：</b><code>cv::Mat b = a</code> 像给同一张纸多做一张索引卡；<code>a.clone()</code> 才是真的复印一张新纸。ROI 像用窗口只看原纸的一块区域。这决定修改是否互相影响，以及数据何时释放。</div>
-<h3>8.1 图像数据在内存中怎样排列？</h3><p>对常见连续的 CV_8UC3 图像，一行像素大致按 B、G、R、B、G、R……排列。下一行接着存放。实际每行跨度要看 <code>step</code>，不能永远假设 <code>step == cols * elemSize()</code>，因为 ROI 或外部内存等情况可能有行跨度。</p>
-<figure><canvas id="memoryView" width="700" height="210"></canvas><figcaption>一行像素的字节示意：每个像素 3 字节（B/G/R）。示例仅展示常见 CV_8UC3 紧凑布局。</figcaption></figure>
-<h3>8.2 浅拷贝：复制 Mat 头部，不复制像素</h3><pre><code>cv::Mat a = cv::imread("photo.jpg");
-cv::Mat b = a;             // 浅拷贝：共享底层像素数据
-b.at&lt;cv::Vec3b&gt;(0, 0)[2] = 0; // 修改共享数据，a 也会看到变化</code></pre>
-<p>赋值通常只复制 Mat 的头部信息，并增加底层数据的引用计数。它很快，但两个 Mat 可能指向同一块像素内存。</p>
-<h3>8.3 深拷贝：clone / copyTo</h3><pre><code>cv::Mat independent = a.clone(); // 分配新内存并复制像素
-cv::Mat another;
-a.copyTo(another);                // 复制到独立目标（必要时分配）</code></pre>
-<p>如果你需要独立修改，不希望影响原图，使用 <code>clone()</code> 或 <code>copyTo()</code>。</p>
-<h3>8.4 ROI：感兴趣区域</h3><pre><code>// Rect(x, y, width, height)
-cv::Rect rect(100, 50, 200, 120);
-cv::Mat roi = image(rect); // 通常是共享原图数据的视图
-cv::Mat roiCopy = roi.clone(); // 独立副本</code></pre>
-<p>ROI 的坐标是相对原图左上角的 x、y；而 <code>Mat::at</code> 仍然使用 row、col。ROI 通常共享原图内存，修改 ROI 会修改原图对应区域。</p>
-<div class="callout good">记忆口诀：<b>赋值通常浅拷贝；clone 深拷贝；矩形 ROI 通常共享数据。</b>真正判断内存布局时，查看 <code>data</code>、<code>step</code>、<code>isContinuous()</code>，不要只凭想象。</div>
-<h3>8.5 动手实验：浅拷贝和深拷贝差在哪里？</h3><p>以下色板是帮助预测 Mat 行为的模型，并非真实 OpenCV 内存执行。</p><div class="panel"><div class="controls"><label>复制方式 <select id="copyMode"><option value="shallow">浅拷贝 b = a</option><option value="deep">深拷贝 b = a.clone()</option></select></label><button type="button" class="secondary" id="copyReset">重置</button></div><div class="grid2"><div class="panel"><b>A 原图</b><div id="copyA" style="height:60px;background:rgb(220,130,60);border-radius:8px"></div><small id="copyAText">BGR(60,130,220)</small></div><div class="panel"><b>B 副本</b><div id="copyB" style="height:60px;background:rgb(220,130,60);border-radius:8px"></div><small>BGR(60,130,220)</small></div></div><label>修改 B 的蓝色分量 <input id="copyBlue" type="range" min="0" max="255" value="60"></label><output id="copyValue">60</output><p id="copyExplain" class="feedback">浅拷贝时修改 B，A 也会变化。</p></div></section>
-
-<section class="chapter" id="io"><h2>09 · 读写、显示与颜色转换</h2><div class="callout"><b>先用白话理解：</b><code>imread</code> 把编码文件解码成像素；<code>imwrite</code> 把内存像素重新编码成文件。它们不是简单的文件复制。路径错误、解码失败和通道顺序不匹配是常见故障。</div>
-<h3>9.1 imread：把文件解码成 Mat</h3><pre><code>cv::Mat image = cv::imread("input.jpg", cv::IMREAD_COLOR);
-if (image.empty()) {
-    std::cerr << "无法读取：请检查路径、权限和文件格式\n";
-    return 1;
-}</code></pre>
-<p>常用标志：<code>IMREAD_COLOR</code> 读取彩色图（通常 BGR）；<code>IMREAD_GRAYSCALE</code> 读取灰度图；<code>IMREAD_UNCHANGED</code> 尽量保留原始通道/位深（例如 alpha 通道）。</p>
-<h3>9.2 imwrite：把 Mat 编码保存到文件</h3><pre><code>if (!cv::imwrite("output.png", image)) {
-    std::cerr << "保存失败\n";
-}</code></pre>
-<p>文件扩展名通常决定编码器。PNG 常用于无损保存；JPEG 通常有损压缩。保存前确认 Mat 内容、通道和数值范围符合预期。</p>
-<h3>9.3 resize：改变像素网格大小</h3><pre><code>cv::Mat resized;
-cv::resize(image, resized, cv::Size(640, 480));</code></pre>
-<p>缩放不是简单改变文件显示大小，而是重新采样生成新的像素网格。插值方法会影响结果。本阶段只需理解它改变矩阵尺寸，插值细节后续再深入。</p>
-<h3>9.4 imshow / waitKey</h3><pre><code>cv::imshow("preview", image);
-cv::waitKey(0); // 等待按键；否则窗口可能一闪而过</code></pre>
-<p>OpenCV HighGUI 的显示窗口适合实验验证。Qt 工程中通常会把 Mat 转换成 Qt 可显示的数据，再由 Qt 控件负责界面显示。</p>
+  <h3>正式定义与数值例</h3>
+  <table class="p1-table">
+    <tr><th>量</th><th>样例图的值</th><th>说明</th></tr>
+    <tr><td><code>rows</code> / 高</td><td>480</td><td>行数，y 方向，0…479</td></tr>
+    <tr><td><code>cols</code> / 宽</td><td>640</td><td>列数，x 方向，0…639</td></tr>
+    <tr><td>像素总数</td><td>640×480 = 307,200</td><td>彩色图每个像素有 3 个通道值</td></tr>
+    <tr><td>宽高比</td><td>640/480 = 4:3</td><td>与分辨率是两件事</td></tr>
+  </table>
+<pre class="code"><code>cv::Mat img = cv::imread("sample.jpg");          // 640x480 BGR
+cv::Vec3b p = img.at&lt;cv::Vec3b&gt;(240, 320);       // 先 y=行，后 x=列
+std::cout &lt;&lt; int(p[0]) &lt;&lt; ", " &lt;&lt; int(p[1]) &lt;&lt; ", " &lt;&lt; int(p[2]) &lt;&lt; '\n'; // B,G,R
+// 错误写法：img.at&lt;cv::Vec3b&gt;(x, y) 把行列写反，可能越界或读到别的像素</code></pre>
+  <div class="p1-out">样例图中心 (x=320, y=240) 的 BGR ≈ (91, 98, 117)（320 预览约 (96, 99, 127)；随缩放/JPEG 解码略有差异）</div>
+  <div class="callout warn"><b>易错：</b>“第 3 行第 5 列”是 <code>at(3, 5)</code>，不是 <code>at(5, 3)</code>；遍历时外层 <code>for (int y=0; y&lt;rows; ++y)</code>，内层才是 <code>x</code>。</div>
+  <div class="mini-quiz"><b>即时检查</b><p>一张图 <code>rows=300, cols=400</code>，<code>at(250, 100)</code> 的 y 和 x 分别是多少？</p><details><summary>查看思路</summary><p>y=250（行），x=100（列）；合法范围是 y∈[0,299]、x∈[0,399]。</p></details></div>
 </section>
 
-<div class="callout warn"><b>读取失败常见原因：</b>相对路径相对于程序的当前工作目录，不一定是源代码目录。先检查 <code>image.empty()</code>，再检查运行目录、文件名大小写和文件是否存在；读取失败后不要继续访问 <code>image.at()</code>。</div><h3>9.5 最小安全模板</h3><pre><code>cv::Mat image = cv::imread("input.jpg", cv::IMREAD_COLOR);
-if (image.empty()) {
-    std::cerr << "读取失败，请检查路径" << std::endl;
-    return 1;
-}</code></pre></section>
+<!-- 03 -->
+<section class="p1-chapter" id="gray">
+  <div class="ch-no">03 · GRAYSCALE & BRIGHTNESS</div>
+  <h2>灰度图与亮度</h2>
+  <div class="p1-problem"><b>问题：</b>样例图里的红番茄、绿叶子、橙色南瓜，转成灰度后谁最亮？简单把 R、G、B 取平均为什么不对？</div>
+  <p class="p1-lead">人眼对绿色最敏感、蓝色最不敏感。所以彩色转灰度不是简单平均，而是加权：<code>Gray = 0.299R + 0.587G + 0.114B</code>（8-bit 近似）。</p>
 
-<section class="chapter" id="lab"><h2>10 · 综合实验：检查一张图像的“身份证”</h2><div class="callout"><b>先用白话理解：</b>本章目标：把程序输出对应到概念——尺寸对应网格，type 对应数值类型和通道，step 对应每行内存跨度，data 对应实际像素数据地址。</div>
-<p>运行仓库配套的 <code>examples/01_image_basics.cpp</code>。程序会读取你提供的图片；如果没有图片参数，会生成一张彩色测试图。它会打印尺寸、类型、通道、元素大小、步长、像素值，并生成灰度图、缩放图和 ROI 文件。</p>
-<h3>你应该能解释输出中的每一项</h3>
-<table><tr><th>输出字段</th><th>你应该理解</th></tr><tr><td>rows / cols</td><td>图像高度 / 宽度</td></tr><tr><td>channels</td><td>每个像素有几个分量</td></tr><tr><td>depth / type</td><td>每个通道的数据深度及完整类型</td></tr><tr><td>elemSize</td><td>一个像素元素占多少字节（所有通道合计）</td></tr><tr><td>step</td><td>相邻两行起始地址之间的字节跨度</td></tr><tr><td>isContinuous</td><td>矩阵数据是否连续紧密排列</td></tr><tr><td>pixel(y,x)</td><td>指定行列位置的像素分量</td></tr></table>
-<h3>建议自己再做三个改动</h3><ol><li>将 <code>IMREAD_COLOR</code> 改为 <code>IMREAD_GRAYSCALE</code>，观察通道和像素访问方式变化。</li><li>把 <code>roi = image(rect)</code> 改成 <code>roi = image(rect).clone()</code>，比较修改 ROI 是否影响原图。</li><li>改变 ROI 的位置和大小，故意尝试越界，观察程序如何防止错误。</li></ol>
+  <div class="lab" data-lab="gray">
+    <div class="lab-head"><b>实验：灰度权重</b><span>同一张样例图，换权重看灰度结果</span></div>
+    <div class="lab-controls">
+      <label>模式 <select id="grayMode"><option value="weighted" selected>加权（OpenCV）</option><option value="avg">简单平均</option><option value="custom">自定义权重</option></select></label>
+      <label>R <input id="grayR" type="range" min="0" max="1" step="0.01" value="0.299"><output id="grayROut">0.299</output></label>
+      <label>G <input id="grayG" type="range" min="0" max="1" step="0.01" value="0.587"><output id="grayGOut">0.587</output></label>
+      <label>B <input id="grayB" type="range" min="0" max="1" step="0.01" value="0.114"><output id="grayBOut">0.114</output></label>
+    </div>
+    <div class="lab-canvas"><canvas id="labGray" width="320" height="240"></canvas></div>
+    <div class="lab-status" id="grayStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>红色番茄与绿色蔬菜在不同权重下的明暗。</span><span><b>发生了什么：</b>绿色权重最大，所以纯绿最亮（≈150）；蓝色权重最小，纯蓝最暗（≈29）。</span><span><b>边界：</b>灰度值只是强度近似，不是物理亮度；颜色不同但灰度接近的物体可能变得难以区分。</span></div>
+  </div>
+
+<pre class="code"><code>cv::Mat gray;
+cv::cvtColor(bgr, gray, cv::COLOR_BGR2GRAY);   // 输入 3 通道 BGR，输出 1 通道 CV_8UC1
+// 纯红 (0,0,255) → 76；纯绿 (0,255,0) → 150；纯蓝 (255,0,0) → 29</code></pre>
+  <div class="callout warn"><b>易错：</b>输入已经是灰度图时不要再用 <code>Vec3b</code> 访问（会越界/读错）；灰度图用 <code>at&lt;uchar&gt;(y,x)</code>。</div>
+  <div class="mini-quiz"><b>即时检查</b><p>若把权重改成 R=0.5, G=0.5, B=0，纯红和纯绿各是多少？样例图里绿色蔬菜会变亮还是变暗？</p><details><summary>查看思路</summary><p>纯红=128，纯绿=128；绿色权重从 0.587 降到 0.5，绿色蔬菜会略变暗，红色区域相对变亮。</p></details></div>
 </section>
 
-<section class="chapter" id="check"><h2>自测：你真的理解了吗？</h2>
-<div class="quiz"><b>1. 一张 800×600 的图像，rows 和 cols 分别是多少？</b><div><button onclick="answer(this,false)">rows=800，cols=600</button><button onclick="answer(this,true)">rows=600，cols=800</button><button onclick="answer(this,false)">rows=800，cols=800</button></div><div class="feedback" data-explain="图像尺寸写作 width × height；Mat 的 cols 是宽度，rows 是高度，所以 800×600 对应 cols=800、rows=600。"></div></div>
-<div class="quiz"><b>2. OpenCV imread 默认读取的常见彩色图像，通道顺序通常是什么？</b><div><button onclick="answer(this,false)">RGB</button><button onclick="answer(this,true)">BGR</button><button onclick="answer(this,false)">HSV</button></div><div class="feedback" data-explain="imread 读取常见彩色图像时默认通常是 BGR；网页 CSS 的 rgb() 则按 RGB。"></div></div>
-<div class="quiz"><b>3. CV_8UC3 表示什么？</b><div><button onclick="answer(this,true)">8 位无符号整数、3 个通道</button><button onclick="answer(this,false)">3 位整数、8 个通道</button><button onclick="answer(this,false)">8 字节、3 行</button></div><div class="feedback" data-explain="CV_8UC3：8U 表示每通道 8 位无符号整数，C3 表示三个通道。"></div></div>
-<div class="quiz"><b>4. cv::Mat b = a; 通常是什么拷贝？</b><div><button onclick="answer(this,true)">浅拷贝，共享底层像素数据</button><button onclick="answer(this,false)">深拷贝，像素完全独立</button><button onclick="answer(this,false)">只复制图像尺寸，不复制任何数据关系</button></div><div class="feedback" data-explain="Mat 普通赋值通常共享底层像素数据；clone() 或 copyTo() 才创建独立像素副本。"></div></div>
-<div class="quiz"><b>5. OpenCV 的 at(row,col) 中，row 对应哪个方向？</b><div><button onclick="answer(this,true)">y，图像的行/垂直方向</button><button onclick="answer(this,false)">x，图像的列/水平方向</button></div><div class="feedback" data-explain="row 是从上到下的 y 方向，col 是从左到右的 x 方向，因此访问 (x,y) 通常写 at(y,x)。"></div></div>
-<h3>阶段验收清单</h3><p>请不要只凭“看懂了”判断完成。你应该能不看教材完成以下任务：</p><ul><li>解释采样、量化、像素、分辨率、位深。</li><li>解释 RGB 与 BGR 的区别，正确读取三通道像素。</li><li>解释 CV_8UC1、CV_8UC3、CV_32FC1。</li><li>解释 rows、cols、step、elemSize、isContinuous。</li><li>独立使用 imread、imwrite、cvtColor、resize。</li><li>解释 Mat 赋值、clone、ROI 的内存关系。</li><li>写出一个小程序，读取图像并打印上述信息。</li></ul>
-<div class="callout good"><b>达标后再进入第二阶段。</b>第二阶段会在这些数据基础上学习滤波、阈值、边缘和形态学。若本阶段的像素、通道、类型、内存还不清楚，后面的算法会变成机械记 API。</div>
+<!-- 04 -->
+<section class="p1-chapter" id="rgb">
+  <div class="ch-no">04 · RGB, BGR, HSV & CHANNELS</div>
+  <h2>RGB、BGR、HSV 与通道</h2>
+  <div class="p1-problem"><b>问题：</b>同一张图交给一个只认 RGB 的接口，为什么红番茄变蓝了？HSV 又是怎么描述颜色的？</div>
+  <p class="p1-lead">OpenCV 默认用 <b>BGR</b> 顺序存彩色图（历史原因）；而很多显示/模型接口要 RGB。通道（Channel）就是同一个像素位置上的一个分量。RGB 立方体把颜色看成三维空间中的点；HSV 则把它改写成“色相 H、饱和度 S、明度 V”。</p>
+
+  <div class="lab" data-lab="rgb3d">
+    <div class="lab-head"><b>实验：RGB 颜色立方体（自包含 Canvas 3D）</b><span>拖动旋转 · 滚轮缩放 · 白圈 = 第 02 章选中的像素</span></div>
+    <div class="lab-grid">
+      <div class="lab-canvas"><canvas id="rgb3d" width="420" height="340" aria-label="RGB 颜色立方体三维投影：显示红绿蓝三轴与采样颜色点"></canvas></div>
+      <div class="lab-side">
+        <div class="lab-status">每个点 = 一个 RGB 颜色；三条轴分别从黑角指向纯红、纯绿、纯蓝。在第 02 章点击样例图像素，这里的白圈会同步移动。</div>
+        <button class="p1-btn" type="button" id="rgb3dReset">重置视角</button>
+        <p class="lab-note">这个 3D 立方体用 Canvas 2D 透视投影手写实现，不依赖 CDN、WebGL 或 ES Module；离线与 <code>file://</code> 下也能工作。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="lab" data-lab="channels">
+    <div class="lab-head"><b>实验：通道交换与单通道</b><span>BGR/RGB 写反会怎样</span></div>
+    <div class="lab-controls"><label>显示方式 <select id="chMode"><option value="orig">原图（RGB 正确显示）</option><option value="swap">交换 R 与 B（模拟 BGR 当 RGB）</option><option value="onlyR">只看 R 通道</option><option value="onlyG">只看 G 通道</option><option value="onlyB">只看 B 通道</option></select></label></div>
+    <div class="lab-canvas"><canvas id="labChannels" width="320" height="240"></canvas></div>
+    <div class="lab-status" id="chStatus">正在加载样例图…</div>
+  </div>
+
+  <div class="lab" data-lab="hsv">
+    <div class="lab-head"><b>实验：HSV 色相筛选</b><span>OpenCV 8-bit：H 0–179，S/V 0–255</span></div>
+    <div class="lab-controls">
+      <label>目标色相 H <input id="hsvCenter" type="range" min="0" max="179" value="0"><output id="hsvCenterOut">0</output></label>
+      <label>容差 ± <input id="hsvTol" type="range" min="0" max="30" value="8"><output id="hsvTolOut">8</output></label>
+    </div>
+    <div class="lab-canvas"><canvas id="labHsv" width="320" height="240"></canvas></div>
+    <div class="lab-status" id="hsvStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>拖动 H，哪些颜色被保留、哪些变暗。</span><span><b>发生了什么：</b>HSV 把“是什么颜色（H）”与“多鲜艳（S）/多亮（V）”分开，适合按颜色做阈值/掩膜。</span><span><b>边界：</b>OpenCV 的 H 是 0–179 而不是 0–360；光照变化会同时影响 S/V，纯按 H 筛不一定稳。</span></div>
+  </div>
+
+<pre class="code"><code>cv::Vec3b p = bgr.at&lt;cv::Vec3b&gt;(y, x);
+// p[0]=B, p[1]=G, p[2]=R（不是 R,G,B）
+cv::Mat rgb, hsv;
+cv::cvtColor(bgr, rgb, cv::COLOR_BGR2RGB);
+cv::cvtColor(bgr, hsv, cv::COLOR_BGR2HSV);   // 8-bit: H∈[0,179], S/V∈[0,255]</code></pre>
+  <div class="mini-quiz"><b>即时检查</b><p>一个像素 BGR=(30,100,240)，它的 RGB 是多少？如果把它当 RGB 直接显示，会偏什么颜色？</p><details><summary>查看思路</summary><p>RGB=(240,100,30)，是橙红色；若把 BGR 当 RGB 显示，红色和蓝色互换，会显示成偏蓝色。</p></details></div>
 </section>
-</main></div><footer>learn_opencv · Phase 1 · 图像数据基础</footer>
-<script>
-const $=id=>document.getElementById(id);
-function drawMix(){let r=+$('r').value,g=+$('g').value,b=+$('b').value;let c=$('colorMix').getContext('2d');c.clearRect(0,0,700,260);c.fillStyle='white';c.fillRect(0,0,700,260);c.fillStyle='rgb('+r+','+g+','+b+')';c.fillRect(30,25,300,190);c.fillStyle='#182230';c.font='18px sans-serif';c.fillText('RGB('+r+', '+g+', '+b+')',370,80);c.font='30px monospace';c.fillText('#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase(),370,125);$('rv').textContent=r;$('gv').textContent=g;$('bv').textContent=b;$('hex').textContent='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase()}
-['r','g','b'].forEach(id=>$(id).addEventListener('input',drawMix));drawMix();
-function drawSampling(){let c=$('sampling').getContext('2d'),n=+$('gridDensity').value;c.clearRect(0,0,700,230);c.fillStyle='#f7faff';c.fillRect(0,0,700,230);for(let y=0;y<230;y+=230/n){for(let x=0;x<700;x+=700/n){let d=Math.hypot(x-350,y-115),v=d<75?30:d<100?150:235;c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(x,y,700/n+1,230/n+1);c.strokeStyle='#6b7788';c.strokeRect(x,y,700/n,230/n)}}} $('gridDensity').addEventListener('input',drawSampling);drawSampling();
-function drawPixels(){let c=$('pixelGrid').getContext('2d'),s=44,ox=150,oy=30;c.clearRect(0,0,700,300);for(let y=0;y<5;y++)for(let x=0;x<8;x++){let v=Math.round((x+y)*255/11);c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(ox+x*s,oy+y*s,s,s);c.strokeStyle='#65758b';c.strokeRect(ox+x*s,oy+y*s,s,s);c.fillStyle=v>130?'#111':'#fff';c.font='12px sans-serif';c.fillText(v,ox+x*s+10,oy+y*s+25)}c.fillStyle='#182230';c.font='14px sans-serif';c.fillText('x →',ox+300,oy+250);c.fillText('y ↓',80,oy+115);$('pixelGrid').onclick=e=>{let rect=c.canvas.getBoundingClientRect(),scaleX=c.canvas.width/rect.width,scaleY=c.canvas.height/rect.height,cx=(e.clientX-rect.left)*scaleX,cy=(e.clientY-rect.top)*scaleY,x=Math.floor((cx-ox)/s),y=Math.floor((cy-oy)/s);if(x>=0&&x<8&&y>=0&&y<5)$('pixelInfo').textContent='坐标：x='+x+', y='+y+'；矩阵访问：at(row='+y+', col='+x+')；示例灰度值：'+Math.round((x+y)*255/11)}}drawPixels();
-function drawGray(){let c=$('grayRamp').getContext('2d');for(let x=0;x<700;x++){let v=Math.round(x/699*255);c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(x,20,1,100)}c.fillStyle='#182230';c.font='14px sans-serif';c.fillText('0 · 黑',10,150);c.fillText('255 · 白',620,150)}drawGray();
-$('grayValue').addEventListener('input',()=>{let v=+$('grayValue').value;$('grayOut').textContent=v;$('graySwatch').style.background='rgb('+v+','+v+','+v+')'});$('grayValue').dispatchEvent(new Event('input'));
-function drawChannels(){let a=+$('c1').value,b=+$('c2').value,c=+$('c3').value;let rgb='rgb('+a+','+b+','+c+')',bgr='rgb('+c+','+b+','+a+')';$('rgbBox').style.background=rgb;$('bgrBox').style.background=bgr;$('rgbText').textContent='('+a+','+b+','+c+')';$('bgrText').textContent='('+c+','+b+','+a+')';let x=$('channels').getContext('2d');x.clearRect(0,0,700,280);x.fillStyle='#182230';x.font='18px sans-serif';x.fillText('一个像素 = 三个分量',30,35);[['分量 1',a],['分量 2',b],['分量 3',c]].forEach((v,i)=>{x.fillStyle=['#477bd8','#1b9b68','#d15a45'][i];x.fillRect(45+i*210,80,Math.max(1,v[1]/255*160),35);x.fillStyle='#182230';x.fillText(v[0]+': '+v[1],45+i*210,145)})}['c1','c2','c3'].forEach(id=>$(id).addEventListener('input',drawChannels));drawChannels();
-function drawBits(){let v=+$('byteValue').value;$('byteOut').textContent=v;$('binaryOut').textContent=v.toString(2).padStart(8,'0');let c=$('bits').getContext('2d');c.clearRect(0,0,700,170);let bin=v.toString(2).padStart(8,'0');for(let i=0;i<8;i++){c.fillStyle=bin[i]==='1'?'#2459c4':'#e5ebf4';c.fillRect(35+i*82,35,62,62);c.strokeStyle='#64748b';c.strokeRect(35+i*82,35,62,62);c.fillStyle=bin[i]==='1'?'white':'#182230';c.font='24px monospace';c.fillText(bin[i],57+i*82,75);c.fillStyle='#182230';c.font='12px sans-serif';c.fillText('bit '+(7-i),48+i*82,120)}}$('byteValue').addEventListener('input',drawBits);drawBits();
-function drawMatrix(){let c=$('matrixView').getContext('2d');c.clearRect(0,0,700,300);for(let y=0;y<4;y++)for(let x=0;x<5;x++){let v=30+y*35+x*25;c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(120+x*90,35+y*55,88,53);c.strokeStyle='#7c8ba0';c.strokeRect(120+x*90,35+y*55,88,53);c.fillStyle=v>130?'#111':'#fff';c.font='16px monospace';c.fillText(v,150+x*90,67+y*55)}c.fillStyle='#182230';c.font='14px sans-serif';c.fillText('列 / x →',300,275);c.fillText('行 / y ↓',25,145)}drawMatrix();
-function drawMemory(){let c=$('memoryView').getContext('2d');c.clearRect(0,0,700,210);for(let i=0;i<12;i++){let x=25+i*54;c.fillStyle=['#477bd8','#1b9b68','#d15a45'][i%3];c.fillRect(x,55,50,55);c.fillStyle='white';c.font='12px sans-serif';c.fillText(['B','G','R'][i%3],x+18,87);c.fillStyle='#182230';c.font='11px sans-serif';c.fillText('byte '+i,x+3,130)}c.fillStyle='#182230';c.font='16px sans-serif';c.fillText('像素 0',25,35);c.fillText('像素 1',187,35);c.fillText('像素 2',349,35);c.fillText('像素 3',511,35);c.fillText('每个 CV_8UC3 像素占 3 字节',25,180)}drawMemory();
-function answer(btn,ok){const box=btn.parentElement.parentElement;box.querySelectorAll('button').forEach(b=>b.disabled=true);const f=box.querySelector('.feedback');f.textContent=(ok?'回答正确。':'这次选择不正确。')+' '+(f.getAttribute('data-explain')||'请回到对应章节，重新推导一次。');f.style.color=ok?'#16794b':'#a65b12'}
-const copyMode=$('copyMode'),copyBlue=$('copyBlue');
-function updateCopy(){
- if(!copyMode||!copyBlue)return;
- const shared=copyMode.value==='shallow',v=Number(copyBlue.value),a=shared?v:60;
- $('copyA').style.background='rgb(220,130,'+a+')';$('copyB').style.background='rgb(220,130,'+v+')';
- $('copyAText').textContent='模拟 BGR('+a+',130,220)';$('copyValue').textContent=String(v);
- $('copyExplain').textContent=shared?'浅拷贝模型：A、B 共享数据，修改 B 后 A 同步变化。':'深拷贝模型：B 有独立数据，修改 B 后 A 保持原值。';
-}
-if(copyMode&&copyBlue){copyMode.addEventListener('change',updateCopy);copyBlue.addEventListener('input',updateCopy);$('copyReset').addEventListener('click',()=>{copyBlue.value='60';updateCopy()});updateCopy();}
-</script>
-<script type="module">
-try {
-  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-  const host = document.getElementById('rgb3d');
-  host.innerHTML = '';
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf3f6fb);
+<!-- 05 -->
+<section class="p1-chapter" id="depth">
+  <div class="ch-no">05 · DEPTH, TYPES & NORMALIZATION</div>
+  <h2>位深、数据类型与数值范围</h2>
+  <div class="p1-problem"><b>问题：</b>8 位图只有 256 级，为什么会出现一圈圈色带？把图 <code>convertTo(CV_32F)</code> 后，它就自动变成 0–1 了吗？</div>
+  <p class="p1-lead">位深决定每个通道有多少级；数据类型决定内存里用几个字节、怎么解释这些字节。<code>CV_8UC3</code> 拆开就是：8 位、无符号、3 通道。</p>
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  camera.position.set(3.2, 2.8, 4.0);
-  // 关键：明确让相机始终朝向 RGB 立方体中心。
-  camera.lookAt(0, 0, 0);
+  <div class="lab" data-lab="depth">
+    <div class="lab-head"><b>实验：位深量化 + 类型计算器 + 归一化</b><span>同一个样例图，不同位深/类型/刻度</span></div>
+    <div class="lab-controls"><label>每通道位深 <select id="depthBits"><option value="8" selected>8 bit（256 级）</option><option value="4">4 bit（16 级）</option><option value="2">2 bit（4 级）</option><option value="1">1 bit（2 级）</option></select></label></div>
+    <div class="lab-canvas"><canvas id="labDepth" width="320" height="240"></canvas></div>
+    <div class="lab-status" id="depthStatus">正在加载样例图…</div>
+    <div class="lab-grid" style="margin-top:10px">
+      <div class="lab-side">
+        <div class="lab-head" style="margin:0"><b>类型计算器</b></div>
+        <div class="lab-controls" style="margin:4px 0">
+          <label>类型 <select id="matDepth"><option value="CV_8U" selected>CV_8U</option><option value="CV_8S">CV_8S</option><option value="CV_16U">CV_16U</option><option value="CV_16S">CV_16S</option><option value="CV_32F">CV_32F</option><option value="CV_64F">CV_64F</option></select></label>
+          <label>通道 <select id="matCh"><option value="1">1</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+        </div>
+        <div class="lab-status" id="matCalcOut"></div>
+      </div>
+      <div class="lab-side">
+        <div class="lab-head" style="margin:0"><b>归一化：换一把刻度尺</b></div>
+        <div class="lab-controls" style="margin:4px 0"><label>pixel <input id="normVal" type="range" min="0" max="255" value="128"><output id="normOutVal">128</output></label></div>
+        <div class="lab-status" id="normOut"></div>
+      </div>
+    </div>
+    <div class="lab-3line"><span><b>看什么：</b>1 bit 只剩黑白，4 bit 出现明显色带；类型变化时 elemSize/step/内存跟着变。</span><span><b>发生了什么：</b>位深是“每通道多少级”，类型是“每通道多少字节 + 如何解释”。</span><span><b>边界：</b><code>convertTo(CV_32F)</code> 只改类型，不改变刻度；要变 0–1 必须同时乘 <code>1.0/255.0</code>。</span></div>
+  </div>
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;max-width:none;touch-action:none;outline:none';
-  host.appendChild(renderer.domElement);
+  <h3>常见深度与范围</h3>
+  <table class="p1-table">
+    <tr><th>类型</th><th>每通道字节</th><th>范围</th><th>说明</th></tr>
+    <tr><td><code>CV_8U</code></td><td>1</td><td>0–255</td><td>最常见图像，8 bit</td></tr>
+    <tr><td><code>CV_8S</code></td><td>1</td><td>-128–127</td><td>有符号 8 位</td></tr>
+    <tr><td><code>CV_16U</code></td><td>2</td><td>0–65535</td><td>深度图/医学图像常用</td></tr>
+    <tr><td><code>CV_32F</code></td><td>4</td><td>约 ±3.4e38</td><td>浮点，常用于计算/模型输入</td></tr>
+    <tr><td><code>CV_64F</code></td><td>8</td><td>约 ±1.8e308</td><td>双精度</td></tr>
+  </table>
+<pre class="code"><code>cv::Mat normalized;
+// 正确：转 float 的同时把 [0,255] 线性映射到 [0,1]
+src.convertTo(normalized, CV_32F, 1.0 / 255.0);
+// 错误 1：只转类型，数值仍是 0..255
+src.convertTo(wrong1, CV_32F);
+// 错误 2：整数除法，255 以外几乎全是 0
+cv::Mat wrong2 = src / 255;   // CV_8U / int → 0 或 1</code></pre>
+  <details class="fold"><summary>延伸：Min-Max 与 Z-score 归一化（初学可跳过）</summary><p>Min-Max 把 [min,max] 映射到 [0,1]：<code>(x-min)/(max-min)</code>；Z-score 变成均值 0、方差 1：<code>(x-mean)/std</code>。二者都不是“图像增强”，只是数值尺度的变换；对图像做 Min-Max 后若再用 8-bit 显示，需要再映射回 0–255。</p></details>
+  <div class="callout warn"><b>易错：</b><code>CV_8UC3</code> 的 <code>type()</code> 是 16（8U 的 depth=0，加 (3-1)&lt;&lt;3）；不要把 <code>depth()</code> 和 <code>type()</code> 混用。</div>
+  <div class="mini-quiz"><b>即时检查</b><p><code>pixel = 128</code> 时，<code>pixel / 255</code>（int）和 <code>pixel / 255.0f</code> 分别是多少？</p><details><summary>查看思路</summary><p>整数除法得 0；浮点除法得约 0.501961。这就是为什么归一化要写 <code>1.0/255.0</code> 或 <code>pixel / 255.0f</code>。</p></details></div>
+</section>
 
-  const n = 14, positions = [], colors = [];
-  for (let r = 0; r < n; r++) {
-    for (let g = 0; g < n; g++) {
-      for (let b = 0; b < n; b++) {
-        positions.push((r / (n - 1) - 0.5) * 2, (g / (n - 1) - 0.5) * 2, (b / (n - 1) - 0.5) * 2);
-        colors.push(r / (n - 1), g / (n - 1), b / (n - 1));
-      }
+<!-- 06 -->
+<section class="p1-chapter" id="matrix">
+  <div class="ch-no">06 · IMAGE AS A MATRIX</div>
+  <h2>为什么图像可以看成矩阵</h2>
+  <div class="p1-problem"><b>问题：</b>一张 640×480 的图在内存里是几行几列？<code>A(1,2)</code> 到底对应哪个像素？</div>
+  <p class="p1-lead">灰度图就是一个“高 × 宽”的二维数组：行对应 y，列对应 x。彩色图则是“高 × 宽 × 通道”的三维数组，OpenCV 把它连续排在内存里。</p>
+
+  <div class="lab" data-lab="matrix">
+    <div class="lab-head"><b>实验：真实照片的 8×8 灰度矩阵</b><span>悬停/点击右侧数字，左侧同步高亮</span></div>
+    <div class="lab-grid">
+      <div class="lab-canvas"><canvas id="labMatrixImg" width="320" height="240"></canvas><p class="lab-note">黄框 = 取出的 8×8 区域；白框 = 当前矩阵元素。</p></div>
+      <div class="lab-side">
+        <div id="labMatrixTable" class="mat-grid" aria-label="8×8 灰度矩阵"></div>
+        <div class="lab-status" id="labMatrixStatus">正在加载样例图…</div>
+      </div>
+    </div>
+    <div class="lab-3line"><span><b>看什么：</b>矩阵第 r 行第 c 列，对应图像 y 方向第 r 行、x 方向第 c 列。</span><span><b>发生了什么：</b>图像在内存里按行优先连续存放，所以“行”是外层循环、“列”是内层循环。</span><span><b>边界：</b>彩色图不是二维矩阵，而是三维数组；<code>Mat</code> 的 <code>rows/cols</code> 只描述前两维，通道数单独记录。</span></div>
+  </div>
+
+<pre class="code"><code>// 灰度图：按行优先遍历
+for (int y = 0; y &lt; gray.rows; ++y) {
+    for (int x = 0; x &lt; gray.cols; ++x) {
+        uchar v = gray.at&lt;uchar&gt;(y, x);   // A(y, x)
     }
-  }
+}</code></pre>
+  <div class="mini-quiz"><b>即时检查</b><p>灰度矩阵 <code>A(10, 20)</code> 对应像素坐标 (x, y) 是什么？在 C++ 里用 <code>at&lt;uchar&gt;</code> 怎么写？</p><details><summary>查看思路</summary><p>x=20，y=10；写成 <code>gray.at&lt;uchar&gt;(10, 20)</code>。</p></details></div>
+</section>
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const rgbGroup=new THREE.Group();scene.add(rgbGroup);
-  const cloud = new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 0.052, vertexColors: true, sizeAttenuation: true
-  }));
-  rgbGroup.add(cloud);
+<!-- 07 -->
+<section class="p1-chapter" id="mat">
+  <div class="ch-no">07 · CV::MAT</div>
+  <h2>cv::Mat：OpenCV 图像数据的核心容器</h2>
+  <div class="p1-problem"><b>问题：</b><code>cv::Mat</code> 对象本身只有几十字节，为什么一张图有几 MB？它到底记录了什么？</div>
+  <p class="p1-lead"><code>cv::Mat</code> 是“头部 + 指向像素数据的指针”：头部记录 rows、cols、channels、depth、step 等，真正的像素放在另一块内存里。<code>sizeof(Mat)</code> 只是头部大小，不是图像大小。</p>
 
-  const edges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(2, 2, 2)),
-    new THREE.LineBasicMaterial({ color: 0x53647d })
-  );
-  rgbGroup.add(edges);
-  const axes = new THREE.AxesHelper(1.45);rgbGroup.add(axes);
-  const marker=new THREE.Mesh(new THREE.SphereGeometry(0.075,18,18),new THREE.MeshBasicMaterial({color:0xffffff}));
-  const ring=new THREE.Mesh(new THREE.SphereGeometry(0.095,18,18),new THREE.MeshBasicMaterial({color:0x172033,wireframe:true}));rgbGroup.add(marker,ring);
-  function setRgb(r,g,b){const x=r/255*2-1,y=g/255*2-1,z=b/255*2-1;marker.position.set(x,y,z);ring.position.copy(marker.position);marker.material.color.setRGB(r/255,g/255,b/255);}
-  setRgb(255,0,0);
-  const locate=document.getElementById('locateRgb');if(locate)locate.addEventListener('click',()=>{const n=id=>Math.max(0,Math.min(255,Number(document.getElementById(id).value)||0));setRgb(n('pointR'),n('pointG'),n('pointB'));});
-  const reset=document.getElementById('resetRgbView');if(reset)reset.addEventListener('click',()=>{rotY=.45;rotX=.35;distance=5.8;});
+  <div class="lab" data-lab="mat">
+    <div class="lab-head"><b>实验：Mat 头信息模拟器</b><span>改 rows/cols/type/ROI，看字段怎么变</span></div>
+    <div class="lab-controls">
+      <label>rows <input id="matRows" type="number" value="480" min="1" max="4096" style="width:78px"></label>
+      <label>cols <input id="matCols" type="number" value="640" min="1" max="4096" style="width:78px"></label>
+      <label>type <select id="matType"><option value="CV_8UC1">CV_8UC1</option><option value="CV_8UC3" selected>CV_8UC3</option><option value="CV_8UC4">CV_8UC4</option><option value="CV_16UC1">CV_16UC1</option><option value="CV_16UC3">CV_16UC3</option><option value="CV_32FC1">CV_32FC1</option><option value="CV_32FC3">CV_32FC3</option></select></label>
+      <label><input id="matRoi" type="checkbox"> ROI 视图（取左侧 1/3 宽）</label>
+    </div>
+    <div id="matFields" class="field-grid"></div>
+    <div class="lab-status" style="margin-top:8px">改类型看 <b>elemSize / step / 总字节</b> 怎么变；勾选 ROI 后 <b>step 仍按原图整行</b>，所以 <code>step ≠ cols*elemSize</code> 且 <code>isContinuous=false</code>。</div>
+  </div>
 
-  const labels = document.createElement('div');
-  labels.style.cssText = 'position:absolute;left:12px;bottom:10px;z-index:1;color:#34445a;font:13px sans-serif;background:#ffffffd9;padding:6px 9px;border-radius:6px;pointer-events:none';
-  labels.textContent = 'R：红轴 · G：绿轴 · B：蓝轴';
-  host.appendChild(labels);
+  <h3>字段含义（样例图 640×480 CV_8UC3）</h3>
+  <table class="p1-table">
+    <tr><th>字段</th><th>样例值</th><th>含义</th></tr>
+    <tr><td><code>rows / cols</code></td><td>480 / 640</td><td>高（行数）/ 宽（列数）</td></tr>
+    <tr><td><code>channels()</code></td><td>3</td><td>每像素 3 个通道（B,G,R）</td></tr>
+    <tr><td><code>depth()</code></td><td>0</td><td>CV_8U</td></tr>
+    <tr><td><code>type()</code></td><td>16</td><td>0 + (3−1)&lt;&lt;3 = 16</td></tr>
+    <tr><td><code>elemSize()</code></td><td>3 B</td><td>每像素总字节 = 1×3</td></tr>
+    <tr><td><code>elemSize1()</code></td><td>1 B</td><td>每通道字节</td></tr>
+    <tr><td><code>step</code></td><td>1920 B/行</td><td>640×3；ROI 时可能大于 cols×elemSize</td></tr>
+    <tr><td><code>total()</code></td><td>307,200</td><td>rows×cols（像素数）</td></tr>
+    <tr><td><code>data 字节</code></td><td>921,600 B</td><td>307,200×3 ≈ 0.88 MB</td></tr>
+  </table>
+  <div class="callout warn"><b>易错：</b><code>step</code> 不一定等于 <code>cols*elemSize</code>（ROI/对齐时更大）；<code>sizeof(cv::Mat)</code> 只有头部大小；用错 <code>at&lt;T&gt;</code> 的模板类型会读错字节。</div>
+  <div class="mini-quiz"><b>即时检查</b><p>480×640 的 <code>CV_8UC3</code>，如果只取左侧 1/3 宽的 ROI，它的 <code>cols</code>、<code>step</code>、<code>isContinuous()</code> 各是什么？</p><details><summary>查看思路</summary><p>cols≈213，step 仍是原图 1920 B/行（因为每行像素在原图中仍隔 1920 字节），isContinuous()=false。</p></details></div>
+</section>
 
-  let dragging = false, lastX = 0, lastY = 0;
-  let rotY = 0.45, rotX = 0.35;
-  let distance = 5.8;
+<!-- 08 -->
+<section class="p1-chapter" id="memory">
+  <div class="ch-no">08 · MEMORY, COPY & ROI</div>
+  <h2>内存、浅拷贝、深拷贝与 ROI</h2>
+  <div class="p1-problem"><b>问题：</b><code>Mat b = a; b.at(...) = 0;</code> 为什么原图 a 也变了？ROI 修改为什么会影响原图？什么时候必须 <code>clone()</code>？</div>
+  <p class="p1-lead"><code>Mat</code> 赋值只复制头部并共享像素（引用计数 +1）；<code>clone()</code> 才复制一份独立像素。ROI 是原图的一块“窗口”，共享像素但不连续。</p>
 
-  renderer.domElement.addEventListener('pointerdown', event => {
-    dragging = true;
-    lastX = event.clientX;
-    lastY = event.clientY;
-    renderer.domElement.setPointerCapture(event.pointerId);
-  });
-  renderer.domElement.addEventListener('pointerup', () => { dragging = false; });
-  renderer.domElement.addEventListener('pointercancel', () => { dragging = false; });
-  renderer.domElement.addEventListener('pointermove', event => {
-    if (!dragging) return;
-    rotY += (event.clientX - lastX) * 0.008;
-    rotX = Math.max(-1.35, Math.min(1.35, rotX + (event.clientY - lastY) * 0.008));
-    lastX = event.clientX;
-    lastY = event.clientY;
-  });
-  renderer.domElement.addEventListener('wheel', event => {
-    event.preventDefault();
-    distance = Math.max(3.2, Math.min(10, distance * (event.deltaY > 0 ? 1.08 : 0.92)));
-  }, { passive: false });
+  <div class="lab" data-lab="memory">
+    <div class="lab-head"><b>实验：拷贝与 ROI</b><span>切换模式，再点按钮修改 B/ROI 中心像素</span></div>
+    <div class="lab-controls">
+      <label>模式 <select id="memMode"><option value="share" selected>赋值 b = a（浅拷贝）</option><option value="clone">b = a.clone()（深拷贝）</option><option value="roi">roi = a(rect)（ROI 视图）</option><option value="roiClone">roi = a(rect).clone()</option></select></label>
+      <button class="p1-btn" type="button" id="memToggle">把 B/ROI 中心像素改成红色</button>
+    </div>
+    <div class="lab-grid">
+      <div><div class="lab-canvas"><canvas id="memA" width="240" height="180"></canvas></div><p class="lab-note">A（原图）</p></div>
+      <div><div class="lab-canvas"><canvas id="memB" width="240" height="180"></canvas></div><p class="lab-note">B / ROI</p></div>
+    </div>
+    <div class="lab-status" id="memStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>改 B 后 A 有没有一起变红。</span><span><b>发生了什么：</b>浅拷贝/ROI 共享像素；深拷贝拥有独立内存。</span><span><b>边界：</b>ROI 的 <code>step</code> 仍按原图整行计算，<code>isContinuous()</code> 为 false；对 ROI 用 <code>clone()</code> 得到的是连续副本。</span></div>
+  </div>
 
-  function resizeRenderer(){const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);camera.aspect=width/height;camera.updateProjectionMatrix();const v=THREE.MathUtils.degToRad(camera.fov/2),hh=Math.atan(Math.tan(v)*camera.aspect);distance=Math.max(5.8,Math.min(8.5,1.75/Math.sin(Math.min(v,hh))));renderer.setSize(width,height,false);}
-  const resizeObserver = new ResizeObserver(resizeRenderer);
-  resizeObserver.observe(host);
-  resizeRenderer();
+<pre class="code"><code>cv::Mat a = cv::imread("sample.jpg");
+cv::Mat b = a;                    // 浅拷贝：b.data == a.data
+cv::Mat c = a.clone();            // 深拷贝：独立内存
+cv::Rect rect(80, 60, 160, 120);
+cv::Mat roi = a(rect);            // ROI 视图：共享 a 的像素
+cv::Mat roiCopy = roi.clone();    // 连续、独立的副本
+b.at&lt;cv::Vec3b&gt;(120, 160) = cv::Vec3b(0, 0, 255); // a 也会变
+std::cout &lt;&lt; roi.step &lt;&lt; " " &lt;&lt; roi.isContinuous() &lt;&lt; '\n'; // 960 0（false）</code></pre>
+  <div class="callout good"><b>实践口诀：</b>只是临时读/改原图的一部分 → 用 ROI 视图；要保存一份不受后续修改影响的图 → <code>clone()</code>；函数参数不想拷贝大图 → 传 <code>const cv::Mat&amp;</code>。</div>
+  <div class="mini-quiz"><b>即时检查</b><p><code>Mat b = a; Mat c = a.clone(); b.setTo(0); c.setTo(255);</code> 最后 a 是什么？</p><details><summary>查看思路</summary><p>a 被 b 共享并一起 <code>setTo(0)</code> 成全黑；c 是独立副本，改成 255 不影响 a。</p></details></div>
+</section>
 
-  let animationId=0,disposed=false;
-  function animate(){if(disposed)return;animationId=requestAnimationFrame(animate);
-    rgbGroup.rotation.set(rotX,rotY,0);
-    camera.position.set(
-      distance * Math.sin(rotY) * Math.cos(rotX),
-      distance * Math.sin(rotX),
-      distance * Math.cos(rotY) * Math.cos(rotX)
-    );
-    camera.lookAt(0, 0, 0);
-    renderer.render(scene, camera);
-  }
-  animate();
-  window.addEventListener("pagehide",()=>{disposed=true;cancelAnimationFrame(animationId);resizeObserver.disconnect();geometry.dispose();cloud.material.dispose();edges.geometry.dispose();edges.material.dispose();axes.geometry.dispose();marker.geometry.dispose();marker.material.dispose();ring.geometry.dispose();ring.material.dispose();renderer.dispose();},{once:true});
-} catch (e) {
-  const status = document.getElementById('rgb3dStatus');
-  if (host) host.innerHTML = '<div style="padding:18px;color:#617084">3D 模块未能加载（可能是网络或 WebGL 限制）。不影响本教材：请继续使用下方 RGB 分量交互实验。</div>';
-  console.error('RGB 3D viewer failed:', e);
-}
-</script>
-<script>
-(function () {
-  const slider = document.getElementById('normValue');
-  if (!slider) return;
-  const raw = document.getElementById('normRaw');
-  const rawText = document.getElementById('normRawText');
-  const floatText = document.getElementById('normFloat');
-  const rawBar = document.getElementById('normRawBar');
-  const normBar = document.getElementById('normBar');
-  const swatch = document.getElementById('normSwatch');
-  const percent = document.getElementById('normPercent');
-  function update() {
-    const value = Number(slider.value);
-    const ratio = value / 255;
-    const pct = ratio * 100;
-    const color = 'rgb(' + value + ',' + value + ',' + value + ')';
-    raw.value = String(value);
-    raw.textContent = String(value);
-    rawText.textContent = String(value);
-    floatText.textContent = ratio.toFixed(4);
-    rawBar.style.background = 'linear-gradient(90deg,#111827 0%,#111827 ' + pct + '%,#e8edf5 ' + pct + '%,#e8edf5 100%)';
-    normBar.style.background = 'linear-gradient(90deg,#2563eb 0%,#2563eb ' + pct + '%,#e8edf5 ' + pct + '%,#e8edf5 100%)';
-    swatch.style.background = color;
-    percent.textContent = '约为最大值的 ' + pct.toFixed(1) + '%';
-  }
-  slider.addEventListener('input', update);
-  update();
-  const compare=document.getElementById('normCompareBtn');
-  if(compare)compare.addEventListener('click',()=>{const a=128/255,b=32768/65535;document.getElementById('normCompare').textContent='128/255 = '+a.toFixed(6)+'；32768/65535 = '+b.toFixed(6)+'。两者都接近 0.5，但不完全相等。';});
-})();
-</script>
-</body></html>
+<!-- 09 -->
+<section class="p1-chapter" id="io">
+  <div class="ch-no">09 · READ, WRITE & CONVERT</div>
+  <h2>读写、显示与颜色转换</h2>
+  <div class="p1-problem"><b>问题：</b>为什么 <code>imread</code> 会返回空？为什么磁盘上的 JPG 只有 125 KB，内存里却要 921,600 B？</div>
+  <p class="p1-lead">文件是压缩编码，<code>imread</code> 解码成内存里的像素矩阵；<code>imwrite</code> 再编码回文件。<code>resize</code> 改变像素网格，不是只改显示大小。</p>
+
+  <div class="lab" data-lab="io">
+    <div class="lab-head"><b>实验：文件 ↔ 内存流水线</b><span>单步或播放，看每步的类型/尺寸/内存</span></div>
+    <div class="lab-controls">
+      <button class="p1-btn" type="button" id="ioPrev">◀ 上一步</button>
+      <button class="p1-btn primary" type="button" id="ioPlay">▶ 播放流水线</button>
+      <button class="p1-btn" type="button" id="ioNext">下一步 ▶</button>
+    </div>
+    <div class="lab-grid">
+      <div class="lab-canvas"><canvas id="ioCanvas" width="320" height="240"></canvas></div>
+      <div class="lab-side"><div id="ioInfo"></div></div>
+    </div>
+    <div class="lab-status" id="ioStatus">正在加载样例图…</div>
+    <div class="lab-3line"><span><b>看什么：</b>每一步的 rows/cols/channels/type/内存/文件大小。</span><span><b>发生了什么：</b>解码 → 颜色转换 → 缩放 → 编码；每步都产生新的 Mat。</span><span><b>边界：</b>文件大小 ≠ 内存大小；相对路径相对“程序启动时的工作目录”；空图要继续用 <code>at()</code> 会崩溃。</span></div>
+  </div>
+
+<pre class="code"><code>cv::Mat img = cv::imread("sample.jpg", cv::IMREAD_COLOR); // 默认 BGR，3 通道
+if (img.empty()) { std::cerr &lt;&lt; "read failed\n"; return 1; }
+cv::Mat gray, small, rotated;
+cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);
+cv::resize(gray, small, cv::Size(320, 240));
+cv::rotate(img, rotated, cv::ROTATE_90_CLOCKWISE);
+cv::imwrite("gray.png", gray);   // 成功返回 true；失败要检查路径/权限
+cv::imwrite("rotated.jpg", rotated);</code></pre>
+  <div class="callout warn"><b>易错：</b><code>imread</code> 默认按 BGR 三通道读取；想保留原通道用 <code>IMREAD_UNCHANGED</code>；<code>imshow</code> 后必须 <code>waitKey</code> 才刷新窗口；<code>resize</code> 默认线性插值，缩小/放大策略后续再深入。</div>
+  <div class="mini-quiz"><b>即时检查</b><p><code>imread("sample.jpg", IMREAD_GRAYSCALE)</code> 得到什么类型？再做 <code>cvtColor(..., COLOR_BGR2GRAY)</code> 会怎样？</p><details><summary>查看思路</summary><p>直接得到单通道 CV_8UC1；再对灰度图做 BGR2GRAY 会因通道数不匹配而报错（OpenCV 通常抛异常），应先判断输入通道。</p></details></div>
+</section>
+
+<!-- 10 -->
+<section class="p1-chapter" id="lab">
+  <div class="ch-no">10 · CAPSTONE</div>
+  <h2>综合实验：给样例图办一张“身份证”</h2>
+  <div class="p1-problem"><b>问题：</b>拿到一张图，能不能不运行程序就预测它的 rows、cols、type、step、内存字节和中心像素值？</div>
+  <p class="p1-lead">样例图 A：640×480，8-bit 三通道（<code>CV_8UC3</code>）。先遮住右侧答案自己填，再点“核对”；也可以先跑 <code>examples/01_image_basics.cpp</code> 用真实输出对照。</p>
+
+  <div class="lab" data-lab="idcard">
+    <div class="p1-idcard">
+      <div>
+        <table class="p1-table">
+          <tr><th>字段</th><th>你的预测</th></tr>
+          <tr><td><code>rows</code></td><td><input class="id-field" data-answer="480" placeholder="?"></td></tr>
+          <tr><td><code>cols</code></td><td><input class="id-field" data-answer="640" placeholder="?"></td></tr>
+          <tr><td><code>channels()</code></td><td><input class="id-field" data-answer="3" placeholder="?"></td></tr>
+          <tr><td><code>depth()</code></td><td><input class="id-field" data-answer="0" placeholder="?"></td></tr>
+          <tr><td><code>type()</code></td><td><input class="id-field" data-answer="16" placeholder="?"></td></tr>
+          <tr><td><code>elemSize()</code>（字节）</td><td><input class="id-field" data-answer="3" placeholder="?"></td></tr>
+          <tr><td><code>elemSize1()</code>（字节）</td><td><input class="id-field" data-answer="1" placeholder="?"></td></tr>
+          <tr><td><code>step</code>（字节/行）</td><td><input class="id-field" data-answer="1920" placeholder="?"></td></tr>
+          <tr><td><code>isContinuous()</code></td><td><input class="id-field" data-answer="true" placeholder="true / false"></td></tr>
+          <tr><td>像素总数 <code>total()</code></td><td><input class="id-field" data-answer="307200" placeholder="?"></td></tr>
+          <tr><td>数据字节数</td><td><input class="id-field" data-answer="921600" placeholder="?"></td></tr>
+        </table>
+      </div>
+      <div class="lab-side">
+        <div class="lab-status">样例图中心 (x=320, y=240) 的 BGR ≈ (91, 98, 117)，灰度 ≈ 103（320 预览略不同，随缩放/JPEG 解码有差异）。</div>
+        <div class="lab-controls"><button class="p1-btn primary" type="button" id="idCheck">核对答案</button><button class="p1-btn" type="button" id="idReveal">填入答案</button></div>
+        <div class="lab-status" id="idFeedback">先填写再核对；红色框表示不一致。</div>
+        <details class="fold"><summary>运行配套 C++ 示例</summary><p>在 <code>phase1/examples</code> 下：</p><pre class="code"><code>cmake -S . -B build
+cmake --build build --config Release
+./build/Release/phase1_image_basics ../assets/img/sample.jpg</code></pre><p>不传图片路径时程序会自动生成 320×240 测试图，输出字段含义相同但数值不同。</p></details>
+        <details class="fold"><summary>浏览器端检查你自己的图片（不是 OpenCV）</summary><p><input id="idUpload" type="file" accept="image/*"></p><div class="lab-status" id="idUploadOut">只读取宽高做预览；通道/类型/step 仍以 C++ 示例为准。</div></details>
+      </div>
+    </div>
+  </div>
+
+  <h3>动手任务（预测 → 运行 → 解释）</h3>
+  <ol>
+    <li>把 <code>imread</code> 改成 <code>IMREAD_GRAYSCALE</code>：哪些字段变了？哪些不变？</li>
+    <li>把 <code>roiView = image(roiRect)</code> 改成 <code>roiView.clone()</code>：修改 ROI 后原图还会变吗？<code>step</code>/<code>isContinuous</code> 呢？</li>
+    <li>故意传一个不存在的路径：程序应该在哪一行返回？为什么不能继续 <code>at()</code>？</li>
+  </ol>
+  <p>配套示例：<a href="examples/01_image_basics.cpp">01_image_basics.cpp</a> · <a href="examples/02_mat_memory.cpp">02_mat_memory.cpp</a> · <a href="examples/03_io_pipeline.cpp">03_io_pipeline.cpp</a>；构建说明见 <a href="README.md">README.md</a>。</p>
+</section>
+
+<!-- 自测 -->
+<section class="p1-chapter p1-quiz" id="check">
+  <div class="ch-no">SELF CHECK</div>
+  <h2>自测与验收清单</h2>
+  <div class="q">
+    <p>1. <code>cv::Mat m(480, 640, CV_8UC3);</code> 的 <code>type()</code> 和 <code>elemSize()</code> 是？</p>
+    <button type="button" data-correct="0" data-feedback="CV_8UC3 的 type = 0 + (3-1)<<3 = 16，elemSize = 3×1 = 3 B。">A. type=8，elemSize=3</button>
+    <button type="button" data-correct="1" data-feedback="正确：depth=0，type=0+((3-1)<<3)=16，elemSize=3 B。">B. type=16，elemSize=3</button>
+    <button type="button" data-correct="0" data-feedback="depth=0 是 CV_8U，不是 type；type 还编码了通道数。">C. type=0，elemSize=1</button>
+    <div class="fb"></div>
+  </div>
+  <div class="q">
+    <p>2. <code>Mat b = a; b.setTo(0);</code> 之后 a 会怎样？</p>
+    <button type="button" data-correct="0" data-feedback="Mat 赋值只复制头部，b 与 a 共享像素，所以 a 也变黑。">A. 不变，因为 Mat 赋值会复制像素</button>
+    <button type="button" data-correct="1" data-feedback="正确：浅拷贝共享像素，a 也会变黑；要独立副本需 clone()。">B. 也变黑，因为共享像素</button>
+    <button type="button" data-correct="0" data-feedback="赋值不是深拷贝；clone()/copyTo() 才复制独立数据。">C. 取决于 a 是否连续</button>
+    <div class="fb"></div>
+  </div>
+  <div class="q">
+    <p>3. 对 <code>CV_8U</code> 像素做 <code>pixel / 255</code>（int 除法），<code>pixel=200</code> 的结果是？</p>
+    <button type="button" data-correct="0" data-feedback="整数除法 200/255 = 0；应写 pixel/255.0f 或 convertTo(..., 1.0/255.0)。">A. 0.784</button>
+    <button type="button" data-correct="1" data-feedback="正确：整数除法结果为 0，这是常见归一化错误。">B. 0</button>
+    <button type="button" data-correct="0" data-feedback="只有 pixel=255 时才是 1；200/255 整数除法为 0。">C. 1</button>
+    <div class="fb"></div>
+  </div>
+  <div class="q">
+    <p>4. <code>cv::imread("sample.jpg")</code> 默认读出的通道顺序和通道数是？</p>
+    <button type="button" data-correct="0" data-feedback="OpenCV 默认按 BGR 读取 3 通道。">A. RGB，3 通道</button>
+    <button type="button" data-correct="1" data-feedback="正确：默认 BGR、3 通道；需要 RGB 时再 cvtColor。">B. BGR，3 通道</button>
+    <button type="button" data-correct="0" data-feedback="默认不是灰度，也不保留 alpha；IMREAD_GRAYSCALE / IMREAD_UNCHANGED 才改变行为。">C. 灰度，1 通道</button>
+    <div class="fb"></div>
+  </div>
+  <div class="q">
+    <p>5. 对原图取左侧 1/3 的 ROI 视图，下面哪项正确？</p>
+    <button type="button" data-correct="0" data-feedback="ROI 视图共享像素且不连续，step 仍按原图整行计算。">A. 独立内存，step = ROI 宽×elemSize</button>
+    <button type="button" data-correct="1" data-feedback="正确：共享像素、isContinuous()=false、step 仍为原图整行字节数。">B. 共享像素，isContinuous()=false，step 不变</button>
+    <button type="button" data-correct="0" data-feedback="ROI 是视图不是拷贝；修改 ROI 会影响原图。">C. 共享像素，但 step 一定等于 ROI 宽×elemSize</button>
+    <div class="fb"></div>
+  </div>
+
+  <h3>阶段验收清单</h3>
+  <div class="p1-check">
+    <label><input type="checkbox"> 我能说出样例图的 rows、cols、channels、type、elemSize、step、总字节数。</label>
+    <label><input type="checkbox"> 我能解释 <code>at(y,x)</code> 为什么不是 <code>at(x,y)</code>，并写出遍历代码。</label>
+    <label><input type="checkbox"> 我能预测 BGR/RGB 写反、简单平均灰度、<code>convertTo(CV_32F)</code> 单独使用、整数除法的结果。</label>
+    <label><input type="checkbox"> 我能区分浅拷贝、<code>clone()</code>、ROI 视图与 ROI clone，并说明 <code>step</code>/<code>isContinuous</code>。</label>
+    <label><input type="checkbox"> 我能编译运行三个示例，解释输出并说明空图/路径错误怎么处理。</label>
+  </div>
+</section>
+</main>
+</div>
+
+<footer class="p1-footer">learn_opencv · Phase 01 · 一张样例图贯穿：从光到 cv::Mat 与内存 · 交互为浏览器端教学实现，C++ 示例为 OpenCV 参考实现</footer>
+
+<script src="assets/js/p1-data.js"></script>
+<script src="assets/js/p1-core.js"></script>
+<script src="assets/js/p1-rgb3d.js"></script>
+<script src="assets/js/p1-labs.js"></script>
+</body>
+</html>

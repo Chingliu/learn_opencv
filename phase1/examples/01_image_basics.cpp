@@ -19,6 +19,8 @@ static void printMatInfo(const std::string& name, const cv::Mat& m)
               << "elemSize     = " << m.elemSize() << " bytes\n"
               << "elemSize1    = " << m.elemSize1() << " bytes/channel\n"
               << "step         = " << m.step << " bytes/row\n"
+              << "total        = " << m.total() << " pixels\n"
+              << "data bytes   = " << m.total() * m.elemSize() << '\n'
               << "continuous   = " << (m.isContinuous() ? "true" : "false") << '\n';
 }
 
@@ -80,12 +82,30 @@ int main(int argc, char** argv)
     printMatInfo("ROI view", roiView);
     printMatInfo("ROI clone", roiCopy);
 
+    // 修改 ROI 视图会改变原图；修改 clone 不会。
+    const cv::Vec3b marker(0, 0, 255);
+    roiView.at<cv::Vec3b>(0, 0) = marker;
+    std::cout << "\nafter roiView(0,0) = red: image(0,0) BGR = ("
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[0]) << ", "
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[1]) << ", "
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[2]) << ")\n";
+    roiCopy.at<cv::Vec3b>(0, 0) = cv::Vec3b(0, 255, 0);
+    std::cout << "after roiCopy(0,0) = green: image(0,0) BGR = ("
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[0]) << ", "
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[1]) << ", "
+              << static_cast<int>(image.at<cv::Vec3b>(0, 0)[2]) << ")\n";
+
+    cv::Mat rotated;
+    cv::rotate(image, rotated, cv::ROTATE_90_CLOCKWISE);
+    printMatInfo("rotated 90 clockwise", rotated);
+
     if (!cv::imwrite("phase1_gray.png", gray) ||
         !cv::imwrite("phase1_resized.png", resized) ||
-        !cv::imwrite("phase1_roi.png", roiCopy)) {
+        !cv::imwrite("phase1_roi.png", roiCopy) ||
+        !cv::imwrite("phase1_rotated.png", rotated)) {
         std::cerr << "Failed to write one or more output images.\n";
         return 2;
     }
-    std::cout << "\nWrote phase1_gray.png, phase1_resized.png, phase1_roi.png\n";
+    std::cout << "\nWrote phase1_gray.png, phase1_resized.png, phase1_roi.png, phase1_rotated.png\n";
     return 0;
 }
