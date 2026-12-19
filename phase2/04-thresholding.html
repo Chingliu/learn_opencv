@@ -13,9 +13,9 @@ section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12
 .labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.canvas-note{font-size:13px;color:var(--muted)}
 details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
 @media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}}
-</style></head>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">04 · IMAGE THRESHOLDING</div><h1>固定阈值与自适应阈值</h1><p>扫描件一边亮、一边暗，整张纸上同样深的文字却有的清楚、有的消失。你需要把像素分成“前景”和“背景”，但一个全图统一的灰度门槛未必适合每个位置。本节要解决的不是“怎么把图片变黑白”，而是：面对不同光照条件，应该选择哪种阈值策略？</p></header>
 <main class="wrap">
 <section><h2>1. 先分清任务：阈值分割不是边缘检测</h2>
@@ -121,6 +121,15 @@ int main() {
 <p><strong>题目三：</strong>若后续 <code>findContours</code> 需要白色目标、黑色背景，而阈值结果恰好相反，应优先检查什么？</p>
 <details><summary>查看参考思路</summary><p>检查使用的是 <code>THRESH_BINARY</code> 还是 <code>THRESH_BINARY_INV</code>，确认前景极性。不要先用形态学参数去补救一个极性相反的掩膜。</p></details>
 <p><strong>动手任务：</strong>找一张有阴影的纸张照片，分别运行固定阈值、Otsu、局部均值和局部高斯方法。记录文字断裂、背景误检、局部阴影残留三项现象；每种方法只调整一个参数，并说明你选择最终方案的依据。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲固定阈值、Otsu 与自适应阈值，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch02.pdf#page=62" target="_blank" rel="noopener">第 2 讲 · 空间域图像增强（I）：双峰直方图选阈值<span class="cw-meta">第 62 页起：用直方图两峰之间的谷地作为阈值分割前景与背景</span></a></li>
+<li><a href="../dip19/Ch13.pdf#page=72" target="_blank" rel="noopener">第 13 讲 · 图像分割：阈值化与边缘阈值示例<span class="cw-meta">第 72–73 页：梯度幅值阈值化；第 98–99 页：Canny 双阈值与滞后连接</span></a></li>
+</ul>
+<p class="cw-note">课件没有展开 Otsu 与自适应阈值（局部阈值）的具体算法，这两部分以本页实验和 OpenCV 实践为准。</p>
+</section>
 </main>
 <script>
 (function(){

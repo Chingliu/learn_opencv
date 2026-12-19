@@ -19,9 +19,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;
 .result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}
 details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12px;background:#0c1728;border-radius:8px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 @media(max-width:760px){.labgrid{grid-template-columns:1fr 1fr}}@media(max-width:520px){section{padding:16px}.labgrid{grid-template-columns:1fr}td,th{padding:7px;font-size:13px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">07 · HOUGH TRANSFORM</div><h1>霍夫直线与圆检测</h1>
 <p>传送带上的金属杆有时被反光、污渍或遮挡切成几段；零件上的圆孔边缘也可能只剩下一部分。边缘检测只能告诉你“这些位置发生了明显的亮度变化”，却不直接告诉你它们是否属于同一条直线或同一个圆。本节学习如何利用几何模型，把分散的边缘证据汇总起来。</p></header>
 <main class="wrap">
@@ -191,6 +191,15 @@ int main() {
 <p><strong>题目四：</strong>一个圆孔在相机画面中呈现明显椭圆。继续扩大 HoughCircles 的半径范围，能从根本上解决吗？</p>
 <details><summary>查看参考思路</summary><p>不能。半径范围只改变圆模型的搜索范围，无法让圆模型表达椭圆。需要先做平面透视矫正，或改用椭圆拟合等模型。</p></details>
 <p><strong>动手任务：</strong>拍摄或找一张包含多条直线和圆形物体的图片。保存灰度图、Canny 边缘图、HoughLinesP 结果和 HoughCircles 结果。每次只改变一个参数，记录检测数量和误检位置，最后说明参数变化为什么带来这些结果。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲霍夫直线与圆检测，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch14.pdf#page=28" target="_blank" rel="noopener">第 14 讲 · 图像分割：全局处理与霍夫变换<span class="cw-meta">第 29 页起：利用全局性质连接边缘；第 30 页起：从 (a,b) 到 (ρ,θ) 参数空间、累加器与投票；第 35 页起：霍夫变换用于边缘连接；第 36–40 页：机场跑道检测实例</span></a></li>
+<li><a href="../dip19/Ch13.pdf#page=91" target="_blank" rel="noopener">第 13 讲 · 图像分割：Canny 边缘检测<span class="cw-meta">第 91 页起：Canny 准则与五步流程，作为霍夫变换前的边缘提取</span></a></li>
+</ul>
+<p class="cw-note">课件用 (ρ,θ) 参数空间和机场跑道例子讲直线霍夫；本页实验补充了 HoughLinesP、HoughCircles 以及 OpenCV 参数的影响。</p>
+</section>
 </main>
 <script>
 (function(){

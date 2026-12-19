@@ -28,9 +28,9 @@ details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
 @media(max-width:420px){.pipe-grid{grid-template-columns:1fr}.pipe-grid canvas{max-height:230px}}
 
 @media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}}
-</style></head>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">03 · EDGE DETECTION</div><h1>Sobel、Scharr 与 Canny 边缘检测</h1><p>你要测量零件的外轮廓、找到道路车道线，或者定位文档边界。原图里有亮度、纹理、阴影和噪声，直接找“物体边界”并不容易。边缘检测先找出图像中亮度变化明显的位置，为后续几何分析提供线索。</p></header>
 <main class="wrap">
 <section><h2>1. 先明确任务：边缘不是物体本身</h2>
@@ -178,6 +178,16 @@ int main() {
 <p><strong>题目二：</strong>Canny 输出中有一段弱边缘紧挨着强边缘，另一段同样强度的弱边缘孤立存在。双阈值和滞后连接后，哪一段更可能保留？</p>
 <details><summary>查看参考思路</summary><p>与强边缘连通的弱边缘更可能保留；孤立弱边缘通常被抑制。这里的“连通”来自边缘邻接关系，不是语义上判断它们属于同一个物体。</p></details>
 <p><strong>动手任务：</strong>选一张有纹理和阴影的零件图片，固定预处理方式，记录三组 Canny 低/高阈值；比较目标边缘连续性、背景误检和边缘位置。解释你最终选择的阈值是如何权衡漏检与误检的。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲 Sobel、Scharr 与 Canny 边缘检测，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch13.pdf#page=39" target="_blank" rel="noopener">第 13 讲 · 图像分割：边缘模型、梯度、Sobel 与 Canny<span class="cw-meta">第 40 页起：边缘模型与一阶/二阶导数；第 52 页起：图像梯度；第 61 页：Sobel 算子；第 75 页起：高级边缘检测；第 91 页起：Canny；第 98 页起：滞后阈值</span></a></li>
+<li><a href="../dip19/Ch04.pdf#page=34" target="_blank" rel="noopener">第 4 讲 · 空间域图像增强（III）：一阶导数锐化与 Sobel 梯度<span class="cw-meta">第 34 页起：利用梯度的大小锐化；第 36 页起：Sobel 梯度模板</span></a></li>
+<li><a href="../dip19/Ch14.pdf#page=28" target="_blank" rel="noopener">第 14 讲 · 图像分割：边缘连接与边界检测<span class="cw-meta">第 29 页起：利用全局性质连接边缘；第 30 页起：霍夫变换</span></a></li>
+</ul>
+<p class="cw-note">课件按“边缘模型 → 梯度算子 → Canny 五步”展开，与本页的观察实验和真实任务步骤可以互相对照。</p>
+</section>
 </main>
 <script>
 (function(){

@@ -18,6 +18,7 @@ h2{font-size:24px;margin:32px 0 14px}.grid{display:grid;grid-template-columns:re
 .num{font-size:11px;color:var(--cyan);letter-spacing:.12em}.card h3{font-size:19px;margin:7px 0}.card p{font-size:14px;color:var(--muted);margin:0}.question{display:block;margin-top:13px;padding-top:12px;border-top:1px solid #ffffff14;color:#b9d0f0;font-size:13px}.decision-guide{margin:0 0 44px}.decision-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.decision-item{padding:15px;border:1px solid var(--line);border-radius:10px;background:#101b2d}.decision-item b{display:block;color:var(--cyan);margin-bottom:5px}.decision-item p{margin:0;color:var(--muted);font-size:13px}.pipeline-note{margin-top:14px;padding:14px 16px;border-left:3px solid var(--cyan);background:#142640;color:#d9e7fb;font-size:14px}@media(max-width:650px){.decision-grid{grid-template-columns:1fr}}
 footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:22px 0 30px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.hero{padding:46px 0 28px}.nav{height:auto;min-height:60px;gap:12px;flex-wrap:wrap}}
+.courseware-index{margin:0 0 44px}.courseware-index p{color:var(--muted);font-size:14px;margin:0 0 12px}.courseware-index code{background:#ffffff0d;padding:1px 5px;border-radius:4px}.courseware-index details{border:1px solid var(--line);border-radius:10px;background:#101b2d;padding:12px 14px}.courseware-index summary{cursor:pointer;color:var(--cyan);font-size:14px;font-weight:600}.cw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.cw-grid a{display:block;padding:9px 11px;border:1px solid #ffffff14;border-radius:8px;background:#0b1627;color:#d9e7fb;font-size:13px;line-height:1.5}.cw-grid a:hover{border-color:#648bc1;color:var(--blue)}.cw-grid b{color:var(--cyan);font-weight:600;margin-right:4px}@media(max-width:650px){.cw-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -49,6 +50,33 @@ footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:
 <article class="decision-item"><b>07 霍夫 vs 08 模板匹配</b><p>霍夫从边缘证据中寻找直线、圆等参数化几何模型；模板匹配在大图中寻找已知外观的小图案。规则几何结构优先评估霍夫；外观、尺寸、方向稳定的已知样本优先评估模板匹配。</p></article>
 </div>
 <div class="pipeline-note"><strong>不要把八篇误认为必须串联的八步流水线。</strong>常见组合可能是“降噪 → 阈值 → 形态学 → 连通域/轮廓”，也可能是“降噪 → Canny → 霍夫”，模板匹配则可能独立用于定位。先根据任务选择必要步骤，再用真实样本验证。</div>
+</section>
+<section class="courseware-index" id="courseware">
+<h2>配套课件（dip19）</h2>
+<p>南京大学《数字图像处理》（2019 年秋）课堂课件已随仓库放在 <code>dip19/</code>。每课页末尾已链接到对应讲次；下面是全部 17 讲与勘误表，点击可在新标签页打开 PDF。</p>
+<details>
+<summary>展开全部课件列表（17 讲 + 勘误表）</summary>
+<div class="cw-grid">
+<a href="../dip19/Ch01.pdf" target="_blank" rel="noopener"><b>第 1 讲</b> 数字图像处理概述</a>
+<a href="../dip19/Ch02.pdf" target="_blank" rel="noopener"><b>第 2 讲</b> 空间域图像增强（I）：灰度变换与直方图</a>
+<a href="../dip19/Ch03.pdf" target="_blank" rel="noopener"><b>第 3 讲</b> 空间域图像增强（II）：直方图均衡与局部增强</a>
+<a href="../dip19/Ch04.pdf" target="_blank" rel="noopener"><b>第 4 讲</b> 空间域图像增强（III）：空间滤波与锐化</a>
+<a href="../dip19/Ch05.pdf" target="_blank" rel="noopener"><b>第 5 讲</b> 空间域图像增强（IV）：集合/逻辑操作与几何变换</a>
+<a href="../dip19/Ch06.pdf" target="_blank" rel="noopener"><b>第 6 讲</b> 频率域图像增强（I）：傅里叶变换</a>
+<a href="../dip19/Ch07.pdf" target="_blank" rel="noopener"><b>第 7 讲</b> 频率域图像增强（II）：离散傅里叶变换</a>
+<a href="../dip19/Ch08.pdf" target="_blank" rel="noopener"><b>第 8 讲</b> 频率域图像增强（III）：频率域滤波与平滑</a>
+<a href="../dip19/Ch09.pdf" target="_blank" rel="noopener"><b>第 9 讲</b> 频率域图像增强（IV）：锐化与选择性滤波</a>
+<a href="../dip19/Ch10.pdf" target="_blank" rel="noopener"><b>第 10 讲</b> 图像复原</a>
+<a href="../dip19/Ch11.pdf" target="_blank" rel="noopener"><b>第 11 讲</b> 彩色图像处理（I）</a>
+<a href="../dip19/Ch12.pdf" target="_blank" rel="noopener"><b>第 12 讲</b> 彩色图像处理（II）</a>
+<a href="../dip19/Ch13.pdf" target="_blank" rel="noopener"><b>第 13 讲</b> 图像分割：边缘检测与 Canny</a>
+<a href="../dip19/Ch14.pdf" target="_blank" rel="noopener"><b>第 14 讲</b> 图像分割：边缘连接与霍夫变换</a>
+<a href="../dip19/Ch15.pdf" target="_blank" rel="noopener"><b>第 15 讲</b> 图像压缩</a>
+<a href="../dip19/Ch16.pdf" target="_blank" rel="noopener"><b>第 16 讲</b> 形态学处理</a>
+<a href="../dip19/Ch17.pdf" target="_blank" rel="noopener"><b>第 17 讲</b> 目标识别</a>
+<a href="../dip19/ErrataSheets.pdf" target="_blank" rel="noopener"><b>附录</b> 教材勘误表（Errata Sheets）</a>
+</div>
+</details>
 </section>
 </main>
 <footer><div class="wrap">learn_opencv · 第二阶段 · 以问题驱动算法选择，以实验验证判断。</div></footer>

@@ -16,9 +16,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;
 .controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
 .labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
 @media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}}
-</style></head>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">05 · MORPHOLOGICAL IMAGE PROCESSING</div><h1>腐蚀、膨胀、开运算与闭运算</h1><p>一张二值图已经把零件从背景中分出来了，但结果仍不够干净：表面有孤立小白点，字符笔画断了一小截，两个本应分开的零件被一根细线粘住。此时继续调阈值未必有用——问题已经从“像素属于谁”变成了“前景区域的形状是否合理”。本节学习用形态学操作处理这些局部形状问题。</p></header>
 <main class="wrap">
 <section><h2>1. 先判断：你遇到的是哪一种形状问题？</h2>
@@ -117,6 +117,16 @@ int main() {
 <p><strong>题目三：</strong>对黑字白底的二值图执行腐蚀，为什么你看到的黑色文字可能反而变粗？</p>
 <details><summary>查看参考思路</summary><p>灰度腐蚀取邻域最小值。黑字是低值、白底是高值时，黑色区域会向外扩展。常见“腐蚀使目标变小”的说法默认白色是前景，因此必须先明确前景极性。</p></details>
 <p><strong>动手任务：</strong>准备一张含小噪点、细线和相邻目标的二值掩膜。分别尝试 3×3、5×5、9×9 的矩形与椭圆结构元素，记录：噪点是否消失、细线是否断裂、相邻对象是否粘连。选出满足业务目标的最小结构元素，并解释为什么。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲腐蚀、膨胀、开运算与闭运算，可对照南京大学《数字图像处理》第 16 讲“形态学处理”的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch16.pdf#page=12" target="_blank" rel="noopener">第 16 讲 · 形态学处理：腐蚀与膨胀<span class="cw-meta">第 13 页起：腐蚀；第 17 页起：膨胀；第 15–16 页：不同尺寸结构元素的去连接线例子</span></a></li>
+<li><a href="../dip19/Ch16.pdf#page=22" target="_blank" rel="noopener">第 16 讲 · 形态学处理：开操作与闭操作<span class="cw-meta">第 22 页起：开/闭操作定义；第 29 页：开闭对比；第 31–33 页：指纹去噪例子</span></a></li>
+<li><a href="../dip19/Ch16.pdf#page=40" target="_blank" rel="noopener">第 16 讲 · 形态学处理：基本形态学算法<span class="cw-meta">第 43 页：边界提取；第 45 页起：孔洞填充；第 51 页起：连通分量提取；第 57 页起：凸包</span></a></li>
+</ul>
+<p class="cw-note">课件中的指纹去噪、边界提取等例子，可以帮助理解本页“结构元素尺度与目标尺度匹配”的问题。</p>
+</section>
 </main>
 <script>
 (function(){

@@ -2,8 +2,8 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220"><title>模板匹配 · OpenCV 第二阶段</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0;--blue:#78a9ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif}a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}.wrap{width:min(1000px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb;overflow-x:auto}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}.labgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12px;background:#0c1728;border-radius:8px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}@media(max-width:760px){.labgrid{grid-template-columns:1fr}}@media(max-width:520px){section{padding:16px}td,th{padding:7px;font-size:13px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head><body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head><body>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">08 · TEMPLATE MATCHING</div><h1>模板匹配：拿着局部样本去整张图里找位置</h1><p>产线上有一个尺寸固定、朝向固定的零件；桌面软件需要确认某个固定图标是否出现；质检程序想在大图中找到一个已知 Logo。你已经有一张目标小图，却不知道它在大图的哪个位置。模板匹配就是把小图放到大图的每个可能位置，计算相似程度，再找出最像的位置。</p></header>
 <main class="wrap">
 <section><h2>1. 先判断：模板匹配适不适合当前任务？</h2>
@@ -144,6 +144,15 @@ while (true) {
 <p><strong>题目三：</strong>目标只发生统一亮度增加，形状和细节不变，哪类方法通常更值得优先比较？为什么仍不能保证成功？</p><details><summary>查看参考思路</summary><p>可优先比较 CCOEFF_NORMED。它分别减去模板和候选区域均值，能抵消统一亮度偏移；但局部阴影、反光、对比度改变和遮挡并非统一偏移。</p></details>
 <p><strong>题目四：</strong>图中有 5 个相同图标，响应图却在每个图标周围产生许多相邻高分点。一次 minMaxLoc() 能找到 5 个吗？</p><details><summary>查看参考思路</summary><p>不能，一次只给出全局一个极值。要反复提取超过阈值的局部峰值，并抑制已选峰值周围响应；也可对候选框做 IoU-NMS。</p></details>
 <p><strong>动手任务：</strong>截取一个纹理明显的固定图标作为模板，准备原始外观、整体变亮、缩小 20% 三张搜索图。分别运行三种归一化方法，记录最佳分数和定位误差，解释变化来自亮度、尺度还是像素未对齐。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲模板匹配，可对照南京大学《数字图像处理》第 17 讲“目标识别”的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch17.pdf#page=13" target="_blank" rel="noopener">第 17 讲 · 目标识别：匹配与基于相关的匹配<span class="cw-meta">第 13 页起：匹配；第 29 页起：基于相关的匹配——模板中心遍历图像、计算归一化相关系数、寻找最大相关</span></a></li>
+<li><a href="../dip19/Ch17.pdf#page=4" target="_blank" rel="noopener">第 17 讲 · 目标识别：模式、模式类与决策论方法<span class="cw-meta">第 4 页起：模式与模式类、定量描述符、最小距离分类器等背景</span></a></li>
+</ul>
+<p class="cw-note">课件从“相关匹配”的角度讲模板搜索；OpenCV 的六种 matchTemplate 方法、响应图坐标与 NMS 以本页实践为准。</p>
+</section>
 </main>
 <script>
 (function(){

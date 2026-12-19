@@ -18,9 +18,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;
 .labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}
 details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.code-label{color:var(--orange);font-size:13px}
 @media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head>
+.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
+<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
 <header class="wrap"><div class="eyebrow">06 · CONNECTED COMPONENTS & CONTOURS</div><h1>连通域、轮廓与形状分析</h1>
 <p>阈值分割已经把零件从背景中分出来了，但业务真正需要的不是一张黑白图：传送带上究竟有几个零件？每个零件的面积和位置是多少？某个零件的边界是否接近圆形？一个环形零件中间有没有孔？本节把“像素掩膜”转成可统计、可测量的区域和边界信息。</p></header>
 <main class="wrap">
@@ -187,6 +187,16 @@ int main() {
 <p><strong>题目四：</strong>两个零件在二值掩膜中已经粘成一片，连通域结果只有一个 label。继续修改 stats 的面积阈值能把它们分开吗？</p>
 <details><summary>查看参考思路</summary><p>不能。面积阈值只能筛选已经得到的区域，无法把一个连通区域自动拆成两个对象。需要先改善分割或实例分离，例如距离变换结合分水岭，再重新做连通域分析。</p></details>
 <p><strong>动手任务：</strong>找一张包含独立目标、对角接触目标和环形目标的二值图。分别用 4/8 连通统计区域数量；再用 RETR_EXTERNAL、RETR_LIST、RETR_TREE 提取轮廓。记录每种模式返回的轮廓数、孔洞是否保留、hierarchy 是否包含父子关系，并解释哪种结果最符合你的测量目标。</p></section>
+<section id="courseware" class="courseware-links">
+<h2>配套课件（dip19）</h2>
+<p>本页讲连通域、轮廓与形状分析，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
+<ul>
+<li><a href="../dip19/Ch16.pdf#page=40" target="_blank" rel="noopener">第 16 讲 · 形态学处理：连通分量提取、边界与凸包<span class="cw-meta">第 51 页起：连通分量提取算法（4/8 邻接）；第 43 页：边界提取；第 57 页起：凸包</span></a></li>
+<li><a href="../dip19/Ch14.pdf#page=10" target="_blank" rel="noopener">第 14 讲 · 图像分割：区域处理与边界多边形近似<span class="cw-meta">第 11 页起：已知起点与终点的边界曲线拟合、多边形近似（第 11–27 页）</span></a></li>
+<li><a href="../dip19/Ch17.pdf#page=4" target="_blank" rel="noopener">第 17 讲 · 目标识别：模式、决策论方法与形状描述<span class="cw-meta">第 4 页起：模式与模式类、定量描述符（长度、面积、纹理等）与匹配</span></a></li>
+</ul>
+<p class="cw-note">课件偏重形态学视角的连通分量与边界；OpenCV 的 connectedComponentsWithStats、findContours、approxPolyDP 等 API 用法以本页实践为准。</p>
+</section>
 </main>
 <script>
 (function(){
