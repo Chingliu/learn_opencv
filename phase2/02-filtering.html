@@ -1,103 +1,141 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>滤波与降噪 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}.wrap{width:min(960px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(30px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
-.lab-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}.lab-controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.lab-controls input{accent-color:var(--cyan)}button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 12px;cursor:pointer}
-canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.canvas-note{font-size:13px;color:var(--muted)}.result{color:var(--cyan);font-weight:600}
-.visual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.visual-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0d1728}.visual-card h3{margin:0 0 6px}.visual-card p{font-size:13px;margin:6px 0 0;color:var(--muted)}.visual-card canvas{width:100%;height:auto;image-rendering:pixelated}.eli5-flow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:16px 0}.eli5-step{padding:14px;border:1px solid #35547c;border-radius:10px;background:#0d1a2c;text-align:center}.eli5-step strong{display:block;color:var(--cyan)}.eli5-arrow{font-size:24px;color:var(--cyan)}.lab-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.lab-compare figure{margin:0;min-width:0}.lab-compare figcaption{font-size:13px;color:var(--muted);margin:5px 0}.lab-compare canvas{width:100%;height:auto}.pixel-note{font-size:13px;color:var(--muted)}.pixel-demo{padding:14px;border:1px solid #35547c;border-radius:12px;background:#0a1525}.pixel-demo-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pixel-demo-head strong,.pixel-demo-head span{display:block}.pixel-demo-head span{font-size:12px;color:var(--muted)}.pixel-input-row{display:flex;align-items:center;gap:18px;margin:16px 0;padding:14px;border-radius:10px;background:#111f33}.pixel-matrix{display:grid;grid-template-columns:repeat(3,42px);gap:4px;flex:none}.pixel-matrix span{display:grid;place-items:center;height:38px;border:1px solid #47617d;border-radius:5px;background:#253c56;color:#eaf2fc;font:600 13px ui-monospace,monospace}.pixel-matrix .hot-pixel{background:#f3d77a;color:#2a220d;border-color:#fff0b0}.pixel-input-explain p{font-size:13px;margin:4px 0;color:var(--muted)}.filter-calculations{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-calc h3{min-height:26px}.calc-matrix{margin:10px auto 12px}.calc-process{min-height:44px}.calc-formula{padding:8px;border-radius:7px;background:#08111e;font:13px/1.7 ui-monospace,monospace;color:#cfe4fa;overflow-wrap:anywhere}.calc-formula strong{color:var(--cyan)}.output-pixel{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}.output-pixel strong{color:var(--text)}.output-swatch{width:25px;height:25px;border:1px solid #ffffff70;border-radius:5px;flex:none}.mean-swatch{background:#252525}.gaussian-swatch{background:#444}.median-swatch{background:#0a0a0a}.bilateral-swatch{background:#fafafa}.filter-calculations.is-playing .calc-matrix span{animation:pixelVisit .55s ease both}.filter-calculations.is-playing .calc-matrix span:nth-child(1){animation-delay:0s}.filter-calculations.is-playing .calc-matrix span:nth-child(2){animation-delay:.08s}.filter-calculations.is-playing .calc-matrix span:nth-child(3){animation-delay:.16s}.filter-calculations.is-playing .calc-matrix span:nth-child(4){animation-delay:.24s}.filter-calculations.is-playing .calc-matrix span:nth-child(5){animation-delay:.32s}.filter-calculations.is-playing .calc-matrix span:nth-child(6){animation-delay:.4s}.filter-calculations.is-playing .calc-matrix span:nth-child(7){animation-delay:.48s}.filter-calculations.is-playing .calc-matrix span:nth-child(8){animation-delay:.56s}.filter-calculations.is-playing .calc-matrix span:nth-child(9){animation-delay:.64s}@keyframes pixelVisit{0%{transform:scale(1);box-shadow:none}45%{transform:scale(1.13);box-shadow:0 0 0 2px var(--cyan);background:#24536a}100%{transform:scale(1);box-shadow:none}}.filter-calculations.is-playing .output-swatch{animation:outputReveal .55s ease .82s both}@keyframes outputReveal{0%{transform:scale(.75);box-shadow:none}55%{transform:scale(1.3);box-shadow:0 0 0 3px var(--cyan)}100%{transform:scale(1);box-shadow:none}}@media(max-width:620px){.filter-calculations{grid-template-columns:1fr}.pixel-input-row{align-items:flex-start;flex-direction:column}.pixel-matrix{grid-template-columns:repeat(3,38px)}.pixel-matrix span{height:36px}}@media(max-width:620px){.visual-grid,.lab-compare{grid-template-columns:1fr}.eli5-flow{grid-template-columns:1fr}.eli5-arrow{transform:rotate(90deg);text-align:center}}@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}}
-.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>夜间零件图：去噪，但别抹掉孔口和边缘 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：低光工位照片混有高斯颗粒 + 椒盐坏点；目标是在保留孔口、棱边的同时把噪声压下去。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">02 · FILTERING & DENOISING</div><h1>滤波与降噪</h1><p>工业相机拍到的零件表面有随机亮点，夜间监控画面布满颗粒，手机照片在暗处显得粗糙。你想让后续算法看清目标，却不能把真正的边缘和纹理一起抹掉。滤波要解决的就是这个取舍。</p></header>
-<main class="wrap">
-<section><h2>1. 先从真实问题判断：噪声长什么样？</h2>
-<p>噪声不是一种统一的东西。把所有图片都交给同一个滤波器，就像不管衣服上是灰尘、油渍还是破洞，都只用水冲洗：有时有效，有时会把问题弄得更糟。</p>
-<p>先观察异常像素的形态、空间分布，以及你必须保留的细节。降噪的目标不是让图像看起来最平滑，而是让任务需要的信息更可靠。</p></section>
-<section><h2>2. 场景选择：什么现象优先尝试什么方法？</h2>
-<table><tr><th>图像现象 / 任务</th><th>候选方法</th><th>为什么考虑它</th><th>主要代价</th></tr>
-<tr><td>随机小颗粒，局部明暗起伏；可接受轻微模糊</td><td>均值滤波</td><td>邻域像素求平均，简单、快速</td><td>边缘和细纹理也会被平均掉</td></tr>
-<tr><td>传感器噪声较平滑，想降低高频波动</td><td>高斯滤波</td><td>中心像素权重大，远处像素权重小</td><td>仍会模糊边缘；不是专门针对脉冲噪声</td></tr>
-<tr><td>黑白随机点，少量像素突然变得极亮或极暗</td><td>中值滤波</td><td>用邻域中间值替代中心值，对孤立极端值不敏感</td><td>可能抹掉细小线条、尖角和小目标</td></tr>
-<tr><td>希望平滑颜色/亮度，同时尽量保留明显边缘</td><td>双边滤波</td><td>空间距离近且像素值相似的邻居权重更大</td><td>计算更贵；弱边缘仍可能被平滑</td></tr>
-</table>
-<p class="callout"><strong>选择顺序：</strong>先识别噪声类型，再确定必须保留的结构，最后在真实样本上比较。不要先背“哪个滤波器最好”。</p><p class="callout"><strong>与对比度增强的边界：</strong>滤波主要处理空间上的异常波动或噪声；直方图拉伸/均衡主要重新分配灰度值。画面发灰但没有明显噪声，不必为了“增强”而先模糊图像；噪声很重时，也不要直接拉伸对比度把噪点放大。</p></section>
-<section><h2>3. 先看图：噪声不是一种长相</h2>
-<p><strong>ELI5：</strong>照片像一张画布。噪声是画布上多出来的脏点或抖动；但物体边缘、文字笔画也是真正有用的细节。降噪就像擦桌子：要擦掉灰尘，不能把桌面的刻线也擦没了。</p>
-<div class="visual-grid">
-<article class="visual-card"><h3>① 细碎、连续的颗粒</h3><canvas class="noise-example" data-kind="gaussian" width="240" height="120" aria-label="高斯型随机颗粒示意图"></canvas><p>像暗光照片中的细密颗粒。先试高斯滤波，再检查纹理是否被抹平。</p></article>
-<article class="visual-card"><h3>② 突然冒出的黑点、白点</h3><canvas class="noise-example" data-kind="impulse" width="240" height="120" aria-label="椒盐噪声示意图"></canvas><p>像画面上撒了黑芝麻和盐粒。孤立极端点常先试中值滤波。</p></article>
-<article class="visual-card"><h3>③ 细密的明暗纹理</h3><canvas class="noise-example" data-kind="texture" width="240" height="120" aria-label="高频纹理示意图"></canvas><p>它可能是噪声，也可能是织物、划痕或真实纹理；滤波很容易把两者一起消掉。</p></article>
-<article class="visual-card"><h3>④ 噪声旁边有重要边界</h3><canvas class="noise-example" data-kind="edge" width="240" height="120" aria-label="带边缘的噪声示意图"></canvas><p>边界两侧不是同一物体。双边滤波会额外考虑像素值是否相似，尽量少跨边缘平均。</p></article>
-</div>
-<div class="eli5-flow"><div class="eli5-step"><strong>原图</strong>噪声 + 真实细节</div><div class="eli5-arrow">→</div><div class="eli5-step"><strong>滤波</strong>用附近像素重新估计</div></div>
-<p class="callout">这些小图是算法教学示意，不是实拍照片。它们帮助你先识别现象；真实项目仍要用自己的相机图像验证。特别注意：细纹理可能长得像噪声，不能只凭“看起来颗粒”就删除。</p></section>
-<section><h2>4. 四种滤波器：它们怎样处理同一个小区域？</h2>
-<p>先把镜头拉近到一块 <strong>3×3 像素小区域</strong>。周围 8 个像素都是 10（深灰），只有中心像素突然变成 250（亮白）——这就是一个孤立的亮噪点。四种滤波器拿到的是完全相同的输入，看看它们怎样算出中心位置的新值。</p>
-<div class="pixel-demo">
-  <div class="pixel-demo-head"><div><strong>共同输入：一个孤立亮点</strong><span>数字代表灰度值：0 = 黑，255 = 白</span></div><button id="playFilterSteps" type="button">播放运算动画</button></div>
-  <div class="pixel-input-row"><div class="pixel-matrix" aria-label="输入九宫格，中心像素为250，其余为10"><span>10</span><span>10</span><span>10</span><span>10</span><span class="hot-pixel">250</span><span>10</span><span>10</span><span>10</span><span>10</span></div><div class="pixel-input-explain"><strong>要处理的中心像素</strong><p>它原本应该和周围一样是暗灰色，却突然变成亮白色。算法要根据邻居，判断中心位置更合理的值。</p></div></div>
-  <div class="visual-grid filter-calculations" id="filterCalculations">
-    <article class="visual-card filter-calc"><h3>① 均值：9 个像素一人一票</h3><div class="pixel-matrix calc-matrix"><span>10</span><span>10</span><span>10</span><span>10</span><span class="hot-pixel">250</span><span>10</span><span>10</span><span>10</span><span>10</span></div><p class="calc-process">把 9 个数字全部相加，再除以 9：</p><p class="calc-formula">（8 × 10 + 250）÷ 9 = <strong>36.7</strong></p><div class="output-pixel"><span class="output-swatch mean-swatch"></span><span>中心输出：<strong>36.7</strong>（变暗了，但仍受亮点影响）</span></div></article>
-    <article class="visual-card filter-calc"><h3>② 高斯：中心附近权重更大</h3><div class="pixel-matrix calc-matrix gaussian-matrix"><span>1</span><span>2</span><span>1</span><span>2</span><span class="hot-pixel">4</span><span>2</span><span>1</span><span>2</span><span>1</span></div><p class="calc-process">每个像素先乘自己的权重，再求和并除以权重总和 16：</p><p class="calc-formula">（8 × 10 + 4 × 250）÷ 16 = <strong>67.5</strong></p><div class="output-pixel"><span class="output-swatch gaussian-swatch"></span><span>中心输出：<strong>67.5</strong>（中心权重大，亮点影响更大）</span></div></article>
-    <article class="visual-card filter-calc"><h3>③ 中值：排序后取第 5 个</h3><div class="pixel-matrix calc-matrix median-matrix"><span>10</span><span>10</span><span>10</span><span>10</span><span class="hot-pixel">250</span><span>10</span><span>10</span><span>10</span><span>10</span></div><p class="calc-process">把 9 个数从小到大排队，取正中间的那个：</p><p class="calc-formula">10, 10, 10, 10, <strong>10</strong>, 10, 10, 10, 250</p><div class="output-pixel"><span class="output-swatch median-swatch"></span><span>中心输出：<strong>10</strong>（孤立亮点被压掉）</span></div></article>
-    <article class="visual-card filter-calc"><h3>④ 双边：只和相似邻居充分交流</h3><div class="pixel-matrix calc-matrix bilateral-matrix"><span>10</span><span>10</span><span>10</span><span>10</span><span class="hot-pixel">250</span><span>10</span><span>10</span><span>10</span><span>10</span></div><p class="calc-process">周围像素虽近，但与中心相差 240，灰度相似度权重很低；中心自身权重占主导。</p><p class="calc-formula">加权平均后约为 <strong>250</strong></p><div class="output-pixel"><span class="output-swatch bilateral-swatch"></span><span>中心输出：<strong>约 250</strong>（这个孤立亮点可能保留下来）</span></div></article>
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">02 · DENOISING</span><a href="./01-intensity-histogram.html">← 01 灰度与对比度</a><a href="./03-edge-detection.html">03 边缘检测 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">02 · DENOISING</div>
+    <h1>夜间零件图：去噪，但别抹掉孔口和边缘</h1>
+    <p>相机在低光下拍到的零件同时有细碎颗粒噪声和传输坏点。降噪的目标不是“最平滑”，而是让孔径、边缘和后续测量仍然可靠。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：低光工位照片混有高斯颗粒 + 椒盐坏点；目标是在保留孔口、棱边的同时把噪声压下去。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/part/04-median.jpg" alt="目标结果缩略图"><span>目标：脉冲坏点消失，孔口与棱边仍清晰；核越大不一定越好。</span></div>
   </div>
-  <p class="callout"><strong>这个例子揭示一个关键区别：</strong>中值很擅长去除孤立黑白点；双边滤波的目标不是去掉所有异常点，而是平滑相似区域、尽量保留明显边界。因此，遇到椒盐噪声时，中值往往比双边更值得先试。双边更适合“想平滑，但不希望明显边缘被平均掉”的场景。</p>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 02 课</span><img src="assets/img/tasks/part/01-noisy.jpg" alt="带高斯颗粒与椒盐噪声的机械零件灰度图"></div>
+</section>
+
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/part/01-noisy.jpg" data-tag="① 输入" data-label="带噪零件图" data-see="颗粒状灰雾 + 零星纯黑/纯白点。" data-what="高斯噪声叠加脉冲（椒盐）噪声。" data-why="先识别噪声形态，再选滤波器。" data-risk="只看“脏”就上大核，会把孔口边缘一起抹掉。" data-anno="{&quot;x&quot;: 20, &quot;y&quot;: 18, &quot;w&quot;: 55, &quot;h&quot;: 60, &quot;label&quot;: &quot;噪声与边缘&quot;}"><img src="assets/img/tasks/part/01-noisy.jpg" alt="" loading="lazy"><span><b>带噪零件图</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/01b-zoom.jpg" data-tag="② 诊断" data-label="放大看：颗粒 vs 脉冲" data-see="连续分布的灰度颗粒，和孤立的极黑/极白点。" data-what="高斯噪声服从连续分布；椒盐噪声是极值脉冲。" data-why="高斯滤波适合连续噪声；中值滤波对脉冲不敏感。" data-risk="表面纹理也是“灰度波动”，不能全当噪声。" data-anno="{&quot;x&quot;: 22, &quot;y&quot;: 12, &quot;w&quot;: 56, &quot;h&quot;: 72, &quot;label&quot;: &quot;局部 3× 放大&quot;}"><img src="assets/img/tasks/part/01b-zoom.jpg" alt="" loading="lazy"><span><b>放大看：颗粒 vs 脉冲</b><small>② 诊断</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/02-mean.jpg" data-tag="③ 均值" data-label="均值 5×5：一起平均" data-see="颗粒变软，但孔口和棱边也变糊；黑白点变成灰斑。" data-what="5×5 邻域取平均，脉冲被摊到周围。" data-why="最简单、可解释的平滑。" data-risk="不区分噪声与边缘；对椒盐只是稀释，没有真正去除。" data-anno="{&quot;x&quot;: 35, &quot;y&quot;: 25, &quot;w&quot;: 40, &quot;h&quot;: 50, &quot;label&quot;: &quot;边缘变糊&quot;}"><img src="assets/img/tasks/part/02-mean.jpg" alt="" loading="lazy"><span><b>均值 5×5：一起平均</b><small>③ 均值</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/03-gaussian.jpg" data-tag="④ 高斯" data-label="高斯 5×5：中心权重更大" data-see="比均值自然一些，但黑白点仍在。" data-what="按距离加权平均，离中心越近权重越大。" data-why="高斯噪声下比均值更好保留结构。" data-risk="仍是线性平均，脉冲噪声会被保留成灰斑。" data-anno="{&quot;x&quot;: 35, &quot;y&quot;: 25, &quot;w&quot;: 40, &quot;h&quot;: 50, &quot;label&quot;: &quot;脉冲仍在&quot;}"><img src="assets/img/tasks/part/03-gaussian.jpg" alt="" loading="lazy"><span><b>高斯 5×5：中心权重更大</b><small>④ 高斯</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/04-median.jpg" data-tag="⑤ 中值" data-label="中值 5×5：排序取中间" data-see="黑白点消失，孔口和棱边仍然清晰。" data-what="邻域 25 个值排序后取第 13 个，极端值被直接丢弃。" data-why="椒盐/脉冲噪声的首选；保边性优于线性平均。" data-risk="核太大也会吃掉小孔、细纹；高密度椒盐可能残留。" data-anno="{&quot;x&quot;: 35, &quot;y&quot;: 25, &quot;w&quot;: 40, &quot;h&quot;: 50, &quot;label&quot;: &quot;脉冲被去除&quot;}"><img src="assets/img/tasks/part/04-median.jpg" alt="" loading="lazy"><span><b>中值 5×5：排序取中间</b><small>⑤ 中值</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="5" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/05-bilateral.jpg" data-tag="⑥ 双边" data-label="双边：保边但更慢" data-see="边缘保持不错，但细颗粒仍在，计算更慢。" data-what="同时按空间距离和灰度差加权：差太多的邻居不参与平均。" data-why="需要保边且噪声以高斯为主时可考虑。" data-risk="参数敏感、耗时长；灰度差小的噪声与纹理难区分。" data-anno="{&quot;x&quot;: 30, &quot;y&quot;: 25, &quot;w&quot;: 45, &quot;h&quot;: 50, &quot;label&quot;: &quot;保边代价&quot;}"><img src="assets/img/tasks/part/05-bilateral.jpg" alt="" loading="lazy"><span><b>双边：保边但更慢</b><small>⑥ 双边</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="6" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/part/06-result.jpg" data-tag="⑦ 结果" data-label="结果：中值 5×5 胜出" data-see="孔口、圆孔和边缘可辨，脉冲点已去除。" data-what="针对“脉冲 + 颗粒混合”选择中值，并保留 5×5 核。" data-why="用下游任务（孔径/边缘）验收，而不是只看干净。" data-risk="如果噪声以高斯为主，中值可能不如高斯/双边自然。" data-anno="{&quot;x&quot;: 35, &quot;y&quot;: 25, &quot;w&quot;: 40, &quot;h&quot;: 50, &quot;label&quot;: &quot;可交付结果&quot;}"><img src="assets/img/tasks/part/06-result.jpg" alt="" loading="lazy"><span><b>结果：中值 5×5 胜出</b><small>⑦ 结果</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/part/01-noisy.jpg" alt="带噪零件图">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/part/01-noisy.jpg" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 7</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat src = cv::imread(&quot;part.png&quot;, cv::IMREAD_GRAYSCALE);</span>
+<span class="p2-code-line" data-step="all">    if (src.empty()) return 1;</span>
+<span class="p2-code-line" data-step="2">    cv::Mat mean, gauss, median, bilateral;</span>
+<span class="p2-code-line" data-step="2">    cv::blur(src, mean, cv::Size(5, 5));</span>
+<span class="p2-code-line" data-step="3">    cv::GaussianBlur(src, gauss, cv::Size(5, 5), 1.4);</span>
+<span class="p2-code-line" data-step="4">    cv::medianBlur(src, median, 5);          // 核必须是大于 1 的奇数</span>
+<span class="p2-code-line" data-step="5">    cv::bilateralFilter(src, bilateral, 7, 55, 55);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;mean.png&quot;, mean); cv::imwrite(&quot;gauss.png&quot;, gauss);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;median.png&quot;, median); cv::imwrite(&quot;bilateral.png&quot;, bilateral);</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
+
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>同一张含噪图，三种线性/非线性滤波怎么选？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/part/02-mean.jpg" data-title="均值滤波" data-alt="均值滤波 结果" data-verdict="对椒盐只是稀释，且边缘明显变糊；只适合快速平滑连续噪声，不能作为保边去噪方案。"><img src="assets/img/tasks/part/02-mean.jpg" alt="均值滤波 输出" loading="lazy"><span><b>均值滤波<span class="p2-badge">慎用</span></b><small>对椒盐只是稀释，且边缘明显变糊；只适合快速平滑连续噪声，不能作为保边去噪方案。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/part/03-gaussian.jpg" data-title="高斯滤波" data-alt="高斯滤波 结果" data-verdict="适合高斯颗粒噪声；对脉冲无效，会留下灰斑。核越大越平滑，也越糊。"><img src="assets/img/tasks/part/03-gaussian.jpg" alt="高斯滤波 输出" loading="lazy"><span><b>高斯滤波<span class="p2-badge">连续噪声</span></b><small>适合高斯颗粒噪声；对脉冲无效，会留下灰斑。核越大越平滑，也越糊。</small></span></button>
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/part/04-median.jpg" data-title="中值滤波" data-alt="中值滤波 结果" data-verdict="椒盐/脉冲噪声首选；核越大去噪越强，但小孔和细纹也会被吃掉。本例 5×5 在去脉冲与保边之间较平衡。"><img src="assets/img/tasks/part/04-median.jpg" alt="中值滤波 输出" loading="lazy"><span><b>中值滤波<span class="p2-badge">脉冲首选</span></b><small>椒盐/脉冲噪声首选；核越大去噪越强，但小孔和细纹也会被吃掉。本例 5×5 在去脉冲与保边之间较平衡。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/part/02-mean.jpg" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
+
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：3×3 窗口滑过像素格，中心值怎么算出来</h2></div><p>切换均值 / 高斯 / 中值，点击播放核滑动：窗口每移动一次，9 个邻域值按对应规则算出中心像素的新值。</p></div>
+  
+<div class="p2-lab-grid" data-lab="kernel">
+  <div class="p2-lab-canvas"><canvas id="labKernel" width="730" height="330"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labKernelMethod">滤波方法</label><select id="labKernelMethod"><option value="mean">均值（9 个值求平均）</option><option value="gauss">高斯（1-2-1 / 2-4-2 / 1-2-1）</option><option value="median">中值（排序取第 5 个）</option></select></div>
+    <button class="p2-btn primary" id="labKernelPlay" type="button">▶ 播放核滑动</button>
+    <div class="p2-lab-status" id="labKernelStatus">正在准备像素网格…</div>
+    <p class="p2-lab-note">OpenCV 中对应 <code>blur()</code>、<code>GaussianBlur()</code>、<code>medianBlur()</code>；边界像素按复制边界处理。</p>
+  </div>
 </div>
-<p class="pixel-note">动画按“输入像素 → 邻域参与计算 → 得到中心输出”的顺序突出显示。均值/高斯的数字是实际计算；双边结果是按本页实验所用相似度权重作出的近似说明，具体数值会随 σColor、σSpace 和实现而变化。</p>
-<p class="pixel-note">记住一句话：均值/高斯是在“算加权平均”，中值是在“取中间”，双边是在“挑空间上近、灰度上也相似的邻居再平均”。</p></section>
-<section><h2>5. 动手实验：看同一张图在不同滤波下的变化</h2>
-<p>下面是浏览器生成的示意图：背景有灰度渐变，中央有一条黑白边界和一条细线，并叠加可调强度的随机噪声。它不是相机实拍数据，目的是让你观察平滑、保边和细节损失之间的关系。</p>
-<div class="lab-controls"><label for="noise">噪声强度 <input id="noise" type="range" min="0" max="100" value="35"><output id="noiseValue">35</output></label>
-<label for="method">滤波方法 <select id="method"><option value="none">不滤波</option><option value="mean">均值（3×3）</option><option value="gaussian">高斯（3×3）</option><option value="median">中值（3×3）</option><option value="bilateral">双边（简化示意）</option></select></label><button id="regenerate" type="button">重新生成噪声</button></div>
-<div class="lab-compare"><figure><figcaption>处理前：原始噪声</figcaption><canvas id="inputLab" width="480" height="220" aria-label="滤波前的噪声图像"></canvas></figure><figure><figcaption>处理后：当前滤波结果</figcaption><canvas id="lab" width="480" height="220" aria-label="滤波后的图像"></canvas></figure></div><p id="labStatus" class="result" aria-live="polite">当前：原始噪声图像。</p><p class="canvas-note">实验使用原生 JavaScript 对灰度像素做小邻域计算；双边滤波为便于理解的简化实现。OpenCV 实际边界处理、颜色通道和优化实现可能不同。</p></section>
-<section><h2>6. 正式原理：公式中的权重代表什么？</h2>
-<p>线性滤波可以写成：<strong>输出像素 = Σ(邻域像素 × 对应权重)</strong>。均值滤波的 3×3 核每个权重都是 1/9；高斯核中心权重大、角落权重小。若核权重和为 1，恒定区域的亮度通常保持不变。</p>
-<p>中值滤波不是加权求和，而是把邻域数值排序后取中间值。双边滤波可理解为两种相似度相乘：空间上越近权重越大，像素值越相似权重也越大，再对权重归一化后求加权平均。</p>
-<p>核大小决定参与计算的邻域范围。核越大，平滑通常越强，但细节损失也更明显。高斯滤波还受标准差 σ 影响：σ 越大，权重分布越宽，平滑通常越强。双边滤波另有颜色/灰度相似度参数，参数过大可能跨边缘混合，过小则平滑不足。</p></section>
-<section><h2>7. C++ / OpenCV 实践</h2>
-<pre>#include &lt;opencv2/opencv.hpp&gt;
+</section>
 
-int main() {
-    cv::Mat src = cv::imread("noisy.png", cv::IMREAD_COLOR);
-    if (src.empty()) return 1;
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>噪声形态决定工具</h3><p>椒盐/脉冲 → 中值；高斯颗粒 → 高斯/双边；必须保边且噪声不强 → 双边。噪声与目标纹理同尺度时，局部滤波无解，需要换思路。</p></div>
+<div class="p2-mini"><h3>核大小是取舍</h3><p>3×3 保细节、5×5 去噪更强；大核会抹掉小孔、细纹和字符笔画。</p></div>
+<div class="p2-mini"><h3>用下游任务验收</h3><p>如果后面要测孔径或找边缘，评价滤波结果时检查边缘位置有没有偏移、小孔有没有被吃掉。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>夜间道路图去噪后送边缘检测（03）与霍夫车道线（07）：先降噪，再谈边缘连续性。</p>
+</section>
 
-    cv::Mat meanImg, gaussianImg, medianImg, bilateralImg;
-    cv::blur(src, meanImg, cv::Size(3, 3));
-    cv::GaussianBlur(src, gaussianImg, cv::Size(3, 3), 0);
-    cv::medianBlur(src, medianImg, 3);
-    cv::bilateralFilter(src, bilateralImg, 9, 50, 50);
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>带噪原图</span><i>→</i><span>噪声诊断</span><i>→</i><span>均值 5×5</span><i>→</i><span>高斯 5×5</span><i>→</i><span>中值 5×5</span><i>→</i><span>双边</span><i>→</i><span>中值结果</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>一张扫描文档上有少量黑白随机点，同时有很细的文字笔画。你会优先测试哪种滤波？为什么还不能直接定案？</p>
+    <details><summary>查看参考思路</summary><p>优先测试中值滤波：它对孤立极值脉冲不敏感，比均值/高斯更可能保留笔画边缘。但不能直接定案，因为细笔画本身也是局部极端像素，较大的中值核可能把笔画一起抹掉；应比较 3×3/5×5，并用 OCR 或笔画连续性验证。</p></details>
+  </div>
+</section>
 
-    cv::imwrite("mean.png", meanImg);
-    cv::imwrite("gaussian.png", gaussianImg);
-    cv::imwrite("median.png", medianImg);
-    cv::imwrite("bilateral.png", bilateralImg);
-    return 0;
-}</pre>
-<p><strong>输入：</strong>普通 8-bit 三通道 BGR 彩色图。四种输出均与输入尺寸和通道数相同，通常仍为 8-bit 图像。</p>
-<ul><li><code>blur</code>：3×3 均值核。</li><li><code>GaussianBlur</code>：3×3 高斯核，σX=0 表示由核尺寸自动推导；σY 默认跟随 σX。</li><li><code>medianBlur</code>：核大小必须是大于 1 的奇数；这里为 3。</li><li><code>bilateralFilter</code>：直径 9，颜色空间 σ=50，坐标空间 σ=50；数值只是实验起点，不是通用最佳参数。</li></ul>
-<p>编译时链接 OpenCV 的 core、imgproc、imgcodecs 模块。运行后请放大观察细线和边缘，而不只是缩略图整体是否更平滑。</p></section>
-<section><h2>8. 常见误区、边界与替代思路</h2>
-<ul><li><strong>误区：滤波越强越好。</strong> 错。过强平滑会抹掉小裂纹、字符笔画和目标边界。应以最终任务指标判断，而非只看画面是否干净。</li>
-<li><strong>误区：中值滤波能处理所有噪声。</strong> 它对孤立脉冲值有优势，但对大范围高斯噪声不一定比高斯滤波合适。</li>
-<li><strong>误区：双边滤波不会损伤边缘。</strong> 它只是降低跨越明显像素差异的混合，并不能保证细弱边缘不被抹平。</li>
-<li><strong>边界：噪声与细节频率重叠。</strong> 如果噪声和目标纹理长得很像，仅靠局部平滑可能无法区分。可考虑更适合的模型、时域多帧信息或针对任务的算法。</li>
-<li><strong>工程提醒：</strong>滤波前后都要保留原图；不要反复覆盖同一张图做多轮实验，否则难以公平比较。</li></ul></section>
-<section><h2>9. 把算法放回工作流水线</h2>
-<p>例如零件表面检测：原图 → 判断噪声类型 → 选择滤波器 → 阈值/边缘/特征提取 → 检查缺陷是否仍可见。滤波是预处理，不是缺陷识别本身。</p>
-<p>如果后续任务是测量边缘位置，评价滤波结果时要检查边缘位置有没有偏移；如果任务是识别小斑点，则要确认滤波没有把小斑点一起消掉。预处理效果必须由下游任务验证。</p></section>
-<section><h2>10. 理解检查</h2>
-<p><strong>题目：</strong>一张扫描文档上有少量黑白随机点，你需要保留细小文字笔画。你会优先测试哪种滤波？为什么还不能直接认定它就是最终答案？</p>
-<details><summary>查看参考思路</summary><p>可以优先测试中值滤波，因为它对孤立极亮/极暗脉冲值不敏感。还不能直接定案，因为细小笔画也可能是局部极端像素，较大的中值核可能把笔画抹掉。应比较 3×3 等小核，并用 OCR 或笔画/字符识别效果验证。</p></details>
-<p><strong>动手任务：</strong>分别用 3×3、5×5 中值滤波处理同一张含文字和椒盐噪声的图，记录噪点残留、笔画断裂情况，并解释核大小为什么会改变结果。</p></section>
-<section id="courseware" class="courseware-links">
+<section class="p2-section courseware-links" id="courseware">
+
 <h2>配套课件（dip19）</h2>
 <p>本页讲滤波与降噪，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -107,93 +145,10 @@ int main() {
 <p class="cw-note">课件中的噪声模型与滤波公式可作为延伸阅读；本页实验侧重同一张图上不同滤波器的效果对比。</p>
 </section>
 </main>
-<script>
-(function(){
-  function drawNoiseExamples(){
-    var nodes=document.querySelectorAll('.noise-example');
-    nodes.forEach(function(canvas,index){
-      var ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,img=ctx.createImageData(w,h),kind=canvas.getAttribute('data-kind');
-      for(var y=0;y<h;y++)for(var x=0;x<w;x++){
-        var base=x<w/2?65:190,edge=x>w/2?1:0;
-        var n=Math.sin(x*12.9898+y*78.233+index*31.7)*43758.5453;n=n-Math.floor(n);
-        var v=base;
-        if(kind==='gaussian')v+=((n+Math.sin((x+y)*.71)*.5)-.75)*75;
-        if(kind==='impulse'&&n>.94)v=n>.97?255:0;
-        if(kind==='texture')v+=Math.sin(x*.8+y*.3)*30;
-        if(kind==='edge')v+=((n-.5)*65);
-        if(kind==='edge'&&x>w/2)v+=25;
-        v=Math.max(0,Math.min(255,Math.round(v)));var p=(y*w+x)*4;
-        img.data[p]=img.data[p+1]=img.data[p+2]=v;img.data[p+3]=255;
-      }
-      ctx.putImageData(img,0,0);
-    });
-  }
-  drawNoiseExamples();
-  var playSteps=document.getElementById('playFilterSteps'),calcs=document.getElementById('filterCalculations');
-  if(playSteps&&calcs)playSteps.addEventListener('click',function(){
-    calcs.classList.remove('is-playing');
-    void calcs.offsetWidth;
-    calcs.classList.add('is-playing');
-    playSteps.textContent='重新播放动画';
-  });
-  var canvas=document.getElementById('lab'),ctx=canvas.getContext('2d');
-  var inputCanvas=document.getElementById('inputLab'),inputCtx=inputCanvas.getContext('2d');
-  var noise=document.getElementById('noise'),noiseValue=document.getElementById('noiseValue');
-  var method=document.getElementById('method'),status=document.getElementById('labStatus');
-  var W=canvas.width,H=canvas.height,base=[],source=[],seed=20261218;
-  function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-  function makeBase(){
-    base=new Array(W*H);
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var v=70+x*0.18;
-      if(x>150&&x<330)v=190;
-      if(x>=330)v=115;
-      if(Math.abs(y-165)<2&&x>40&&x<440)v=20;
-      if(x>205&&x<275&&y>55&&y<130)v=245;
-      base[y*W+x]=Math.max(0,Math.min(255,v));
-    }
-  }
-  function makeNoise(){
-    var amount=Number(noise.value);source=base.slice();
-    for(var i=0;i<source.length;i++){
-      var r=random();
-      var n=(random()-0.5)*amount*1.35;
-      if(r<amount/2600)n=amount>0?(random()<0.5?-115:115):0;
-      source[i]=Math.max(0,Math.min(255,Math.round(source[i]+n)));
-    }
-    render();
-  }
-  function at(arr,x,y){x=Math.max(0,Math.min(W-1,x));y=Math.max(0,Math.min(H-1,y));return arr[y*W+x];}
-  function filtered(kind){
-    if(kind==='none')return source;
-    var out=new Array(source.length),weights=kind==='gaussian'?[1,2,1,2,4,2,1,2,1]:null;
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var vals=[],sum=0,ws=0,center=at(source,x,y);
-      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
-        var v=at(source,x+dx,y+dy),idx=(dy+1)*3+dx+1,w=1;
-        if(kind==='gaussian')w=weights[idx]/16;
-        if(kind==='bilateral'){
-          var spatial=(dx===0&&dy===0)?1:(dx===0||dy===0?0.7:0.5);
-          var diff=v-center;w=spatial*Math.exp(-(diff*diff)/(2*28*28));
-        }
-        vals.push(v);sum+=v*w;ws+=w;
-      }
-      if(kind==='median'){vals.sort(function(a,b){return a-b;});out[y*W+x]=vals[4];}
-      else out[y*W+x]=Math.round(sum/ws);
-    }
-    return out;
-  }
-  function render(){
-    noiseValue.textContent=noise.value;
-    var data=filtered(method.value),img=ctx.createImageData(W,H),before=inputCtx.createImageData(W,H);
-    for(var i=0;i<data.length;i++){var v=data[i],raw=source[i],p=i*4;img.data[p]=v;img.data[p+1]=v;img.data[p+2]=v;img.data[p+3]=255;before.data[p]=raw;before.data[p+1]=raw;before.data[p+2]=raw;before.data[p+3]=255;}
-    inputCtx.putImageData(before,0,0);ctx.putImageData(img,0,0);
-    var names={none:'原始噪声图像',mean:'均值滤波 3×3',gaussian:'高斯滤波 3×3',median:'中值滤波 3×3',bilateral:'简化双边滤波'};
-    status.textContent='当前：'+names[method.value]+'；噪声强度 '+noise.value+'。观察中央明暗边界和底部细线是否变模糊。';
-  }
-  document.getElementById('regenerate').addEventListener('click',function(){seed=(seed+7919)>>>0;makeNoise();});
-  noise.addEventListener('input',makeNoise);method.addEventListener('change',render);
-  makeBase();makeNoise();
-})();
-</script>
-</body></html>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

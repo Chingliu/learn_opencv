@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>综合任务：把工具串成一条完整流水线 · OpenCV 第二阶段</title>
+<meta name="description" content="文档扫描与零件计数两条完整流水线复盘：每一步用什么工具、为什么不能换顺序、失败边界在哪里。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+<style>
+.p2-track{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start;margin-top:12px}
+.p2-track>img{width:100%;border:1px solid var(--line2);border-radius:12px;background:#060c16}
+.p2-flow{display:grid;gap:8px}
+.p2-flow a{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);transition:.15s}
+.p2-flow a:hover{border-color:#648bc1;transform:translateX(2px)}
+.p2-flow i{font-style:normal;width:30px;height:30px;border-radius:8px;background:#14324a;color:var(--cyan);display:grid;place-items:center;font-size:12px;font-weight:700}
+.p2-flow b{display:block;font-size:14px}
+.p2-flow small{display:block;color:var(--muted);font-size:12px;line-height:1.55;margin-top:2px}
+.p2-flow em{font-style:normal;color:var(--cyan);font-size:11px;font-weight:600}
+@media(max-width:820px){.p2-track{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="./08-template-matching.html">← 08 模板匹配</a></div>
+  <span class="p2-chip">09 · CAPSTONE</span>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">CAPSTONE · 从一张图到可用结果</div>
+    <h1>综合任务：把工具串成一条完整流水线</h1>
+    <p>前 8 课分别练了单个工具。真实工作里，工具是组合使用的：先判断现象，再选步骤，并检查每一步的输出能不能喂给下一步。下面两条流水线把 Phase 2 串起来。</p>
+    <div class="p2-taskline"><strong>用法：</strong>先遮住每步右侧说明，自己说出“这一步该用什么、为什么”，再点开对应课复习。</div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">完整任务 · 两条路线</span><img src="assets/img/tasks/doc/06-warped.jpg" alt="透视矫正后的文档"></div>
+</section>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">TRACK A · 文档扫描到 OCR-ready</div><h2>手机斜拍合同 → 可读的文字掩膜</h2></div><p>输入：光照左亮右暗、纸张倾斜的合同照片。输出：摆正、二值化、笔画较连续的文字掩膜。</p></div>
+  <div class="p2-track">
+    <img src="assets/img/tasks/text/06-clean.png" alt="OCR-ready 二值文字掩膜">
+    <div class="p2-flow">
+      <a href="./01-intensity-histogram.html"><i>01</i><span><b>先诊断光照，必要时增强</b><small>看直方图与局部亮度：如果只是整体偏暗，用线性拉伸/CLAHE；但阴影导致的双峰重叠，增强不能代替局部阈值。</small><em>→ 01 灰度与对比度</em></span></a>
+      <a href="./03-edge-detection.html"><i>02</i><span><b>找纸张四角并透视矫正</b><small>灰度 + 高斯 → Canny → 轮廓 + approxPolyDP 筛四边形 → 四角排序 → warpPerspective。先摆正，后面的阈值和版面才不会被透视扭曲。</small><em>→ 03 边缘检测</em></span></a>
+      <a href="./04-thresholding.html"><i>03</i><span><b>自适应阈值把文字分出来</b><small>光照不均时固定阈值/Otsu 会整片失败；用 adaptiveThreshold(blockSize &gt; 笔画宽度, C) 得到黑底白字掩膜。</small><em>→ 04 阈值分割</em></span></a>
+      <a href="./05-morphology.html"><i>04</i><span><b>小核形态学修笔画/去噪点</b><small>先确认前景极性（文字是白还是黑）；小核开运算去孤立噪点，小核闭运算接细小断裂。核太大会把细笔画吃掉或把字粘在一起。</small><em>→ 05 形态学</em></span></a>
+      <a href="./06-components-contours.html"><i>05</i><span><b>连通域/版面分析</b><small>连通域筛小噪点与字符候选，按位置/尺寸组织文本块；字符粘连会合并，必要时回到分割或做投影切分。</small><em>→ 06 连通域与轮廓</em></span></a>
+    </div>
+  </div>
+  <p class="p2-lab-note"><strong>顺序为什么不能反：</strong>先摆正再阈值，避免透视让同一行字亮度/宽度变化；先阈值再形态学，形态学只清理掩膜；连通域统计依赖前一步掩膜质量。增强不能恢复过曝剪裁，透视变换也不会修复模糊。</p>
+</section>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">TRACK B · 零件计数与测量</div><h2>带噪工位图 → 可交付的计数与尺寸</h2></div><p>输入：有噪声、光照固定但掩膜有噪点/孔洞/粘连的零件图。输出：计数、面积筛选、外接框/最小面积矩形。</p></div>
+  <div class="p2-track">
+    <img src="assets/img/tasks/parts/05-measure.png" alt="零件计数与测量结果">
+    <div class="p2-flow">
+      <a href="./02-filtering.html"><i>01</i><span><b>先看噪声形态再降噪</b><small>椒盐坏点 → 中值；高斯颗粒 → 高斯/双边；核大小要保证孔口和边缘不被抹掉。用下游测量验收滤波结果。</small><em>→ 02 滤波与降噪</em></span></a>
+      <a href="./04-thresholding.html"><i>02</i><span><b>阈值分割得到掩膜</b><small>固定光源工位：固定阈值/Otsu 往往更快更稳；若光照变化则考虑自适应阈值。阈值不是越复杂越好。</small><em>→ 04 阈值分割</em></span></a>
+      <a href="./05-morphology.html"><i>03</i><span><b>形态学清理掩膜</b><small>小核开运算去噪点，小核闭运算填小孔/接缝。粘连不是闭运算能解决的，继续加大核只会更粘。</small><em>→ 05 形态学</em></span></a>
+      <a href="./06-components-contours.html"><i>04</i><span><b>连通域计数 + 面积筛选 + 轮廓测量</b><small>connectedComponentsWithStats 统计数量/面积/质心；面积过滤噪点；findContours + minAreaRect 测外接框。粘连会让 8 个零件只数到 7 个——先做实例分离。</small><em>→ 06 连通域与轮廓</em></span></a>
+      <a href="./07-hough.html"><i>05</i><span><b>规则几何（圆孔/直线）用霍夫</b><small>圆孔用 HoughCircles 并做半径/圆心筛选；边缘清晰闭合的轮廓也可直接轮廓拟合，不必为用霍夫而用霍夫。像素尺寸需标定换算成毫米。</small><em>→ 07 霍夫变换</em></span></a>
+      <a href="./08-template-matching.html"><i>06</i><span><b>固定外观确认（可选）</b><small>工位外观/尺度/方向稳定时，matchTemplate(CCOEFF_NORMED) + 峰值 + NMS 做在位确认；旋转/遮挡明显时改用特征匹配或检测模型。</small><em>→ 08 模板匹配</em></span></a>
+    </div>
+  </div>
+</section>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">SELF CHECK · 复盘清单</div><h2>拿到一个新任务时，按这 5 个问题走</h2></div></div>
+  <ol class="p2-list">
+    <li><b>现象是什么？</b>太暗/阴影、颗粒/坏点、边界不清、光照不均、掩膜脏、要计数、找直线/圆、找已知图案。</li>
+    <li><b>目标是什么？</b>要“看得清”、要掩膜、要数量/面积、要几何模型，还是要定位一个已知外观？输出形式决定工具。</li>
+    <li><b>首选与备选？</b>能说出一个首选、一个备选，以及为什么不是另外那个。</li>
+    <li><b>顺序能不能换？</b>先摆正再阈值、先降噪再边缘、先清理再计数；前一步的输出类型/质量决定后一步。</li>
+    <li><b>怎么验证失败？</b>换光照/噪声/尺度/遮挡样本，看指标和可视化；写清适用边界与替代方案。</li>
+  </ol>
+  <div class="p2-quiz">
+    <h3>最终检查</h3>
+    <p>拿一张你自己的图，任选上面一条流水线：记录每一步的输入/输出类型、关键参数和失败样例，并解释如果删掉其中一步会怎样。</p>
+    <details><summary>参考做法</summary><p>先跑通默认参数并保存每步中间图；每次只改一个参数（核大小、阈值、blockSize、C 等），记录指标与视觉变化；再故意删掉一步（例如去掉平滑直接 Canny，或去掉面积筛选直接计数），说明噪声/误检如何进入下游。最后写出“这套参数在什么条件下会失效、下一步该换什么工具”。</p></details>
+  </div>
+</section>
+</main>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 综合任务</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现。</span></div></footer>
+</body>
+</html>

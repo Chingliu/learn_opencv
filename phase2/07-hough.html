@@ -1,197 +1,146 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1220">
-<title>霍夫直线与圆检测 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0;--blue:#78a9ff;--orange:#f2b66d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}.wrap{width:min(1000px,calc(100% - 36px));margin:auto}
-nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb;overflow-x:auto}
-.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
-.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
-.labgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}
-.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}
-details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.formula{padding:12px;background:#0c1728;border-radius:8px;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
-@media(max-width:760px){.labgrid{grid-template-columns:1fr 1fr}}@media(max-width:520px){section{padding:16px}.labgrid{grid-template-columns:1fr}td,th{padding:7px;font-size:13px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
+<title>车载前视：从边缘点里找出左右车道线候选 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：车载前视图里找左右车道线候选；输出只是几何候选，不等于车道语义理解。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">07 · HOUGH TRANSFORM</div><h1>霍夫直线与圆检测</h1>
-<p>传送带上的金属杆有时被反光、污渍或遮挡切成几段；零件上的圆孔边缘也可能只剩下一部分。边缘检测只能告诉你“这些位置发生了明显的亮度变化”，却不直接告诉你它们是否属于同一条直线或同一个圆。本节学习如何利用几何模型，把分散的边缘证据汇总起来。</p></header>
-<main class="wrap">
-<section><h2>1. 先判断：霍夫变换是不是合适的工具？</h2>
-<table><tr><th>现场需求 / 图像现象</th><th>候选方法</th><th>为什么考虑它</th><th>限制与替代思路</th></tr>
-<tr><td>画面中存在多条直线边缘，部分线段断裂或被遮挡</td><td>标准霍夫直线 <code>HoughLines()</code></td><td>同一条直线上的边缘点会在参数空间支持相同模型</td><td>输出通常是无限直线，不直接给线段端点；平行结构、纹理会产生多条候选</td></tr>
-<tr><td>需要车道线、杆件或矩形边缘的线段端点</td><td>概率霍夫直线 <code>HoughLinesP()</code></td><td>返回有限线段，可用长度和间隙约束过滤</td><td>线段可能被拆分或合并；依赖边缘质量和阈值</td></tr>
-<tr><td>需要寻找硬币、圆孔、轴承外圈等近似圆形目标</td><td>霍夫圆检测 <code>HoughCircles()</code></td><td>边缘点可对可能的圆心和半径投票</td><td>圆心、半径都是未知量，搜索空间更大；椭圆、透视变形不符合圆模型</td></tr>
-<tr><td>目标边界不规则，或需要测量复杂外形</td><td>轮廓分析</td><td>直接沿分割区域边界提取点集</td><td>分割质量很关键；轮廓不等于规则几何模型</td></tr>
-<tr><td>目标是已知物体，但尺度、旋转可能变化</td><td>特征匹配 / 模板匹配等</td><td>利用外观或局部特征定位，不局限于直线和圆</td><td>需要稳定纹理或外观；模板匹配对尺度旋转变化敏感</td></tr></table>
-<p class="callout"><strong>先记住：</strong>霍夫变换适合“目标可以用少量参数描述”的规则几何结构。它不是通用物体识别器，也不是边缘检测器。典型流程是先得到边缘，再从边缘点中寻找几何模型。</p></section>
-<section><h2>2. ELI5：一群目击者，如何拼出一条看不完整的路？</h2>
-<p>想象一条路被浓雾遮住，只能看到散落在不同位置的几小段路面标线。你不知道整条线在哪里，但每一小段都能提供线索：如果这些线索确实来自同一条直线，那么它们应该能够被一条共同的直线解释。</p>
-<p>霍夫变换做的事情有点像“投票”：每个边缘点都提出许多条可能经过自己的直线；如果很多边缘点提出的直线在某个参数位置汇合，这个位置就得到很多票。票数足够多时，算法把对应直线作为候选。</p>
-<p>圆也类似：一个边缘点可能是许多不同圆的边界点。给定半径时，它可能支持一圈圆心候选；许多边缘点支持同一个圆心时，就出现投票峰值。</p>
-<p><strong>类比的边界：</strong>算法并没有理解“道路”或“硬币”。它只计算数学模型与边缘点之间的一致程度。背景中的窗框、纹理、文字边缘也可能得到高票。</p></section>
-<section><h2>3. 动手实验：让断开的边缘共同投票</h2>
-<p>下方是合成边缘图，包含两段共线的斜线、一条横线、一段圆弧和少量噪声点。左图是边缘证据；中图叠加霍夫直线检测结果；右图显示固定半径条件下的圆心投票结果。调整阈值，观察“票数门槛”如何影响检测数量。</p>
-<div class="controls">
-<label for="lineThreshold">直线投票阈值 <input id="lineThreshold" type="range" min="12" max="65" value="28"><output id="lineThresholdValue">28</output></label>
-<label for="circleThreshold">圆心投票阈值 <input id="circleThreshold" type="range" min="10" max="180" value="50"><output id="circleThresholdValue">50</output></label>
-<label for="demoRadius">假设圆半径 <input id="demoRadius" type="range" min="12" max="48" value="29"><output id="demoRadiusValue">29 px</output></label>
-<button id="houghReset" type="button">恢复默认参数</button>
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">07 · HOUGH TRANSFORM</span><a href="./06-components-contours.html">← 06 连通域与轮廓</a><a href="./08-template-matching.html">08 模板匹配 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">07 · HOUGH TRANSFORM</div>
+    <h1>车载前视：从边缘点里找出左右车道线候选</h1>
+    <p>路面、树木、建筑都在产生边缘。霍夫变换不要求车道线连续，而是让边缘点“投票”：同一条直线上的点会在参数空间相交。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：车载前视图里找左右车道线候选；输出只是几何候选，不等于车道语义理解。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/road/05-lanes.jpg" alt="目标结果缩略图"><span>目标：ROI 内 Canny 边缘 → Hough 投票 → 按斜率/位置筛选左右车道候选（绿色/橙色）。</span></div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 07 课</span><img src="assets/img/tasks/road/00-original.jpg" alt="前视道路照片：天空、树木、房屋与带车道线的路面"></div>
+</section>
+
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/road/00-original.jpg" data-tag="① 输入" data-label="道路原图" data-see="天空、树、房屋、车辆和路面都在；车道线只是其中一小部分。" data-what="全图边缘很多，直接找线会满屏误检。" data-why="先限定任务区域，再提取几何。" data-risk="霍夫找到的是“像直线的像素集合”，不是车道语义。" data-anno="{&quot;x&quot;: 20, &quot;y&quot;: 45, &quot;w&quot;: 60, &quot;h&quot;: 50, &quot;label&quot;: &quot;车道线区域&quot;}"><img src="assets/img/tasks/road/00-original.jpg" alt="" loading="lazy"><span><b>道路原图</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/road/01-roi.jpg" data-tag="② ROI" data-label="梯形 ROI：只看前方路面" data-see="ROI 外被压暗，只保留前方路面。" data-what="用梯形多边形 mask 限制后续处理范围。" data-why="排除天空/树木/建筑，减少误检与计算量。" data-risk="ROI 太窄会裁掉近处车道线，太宽又放进干扰。" data-anno="{&quot;x&quot;: 10, &quot;y&quot;: 52, &quot;w&quot;: 80, &quot;h&quot;: 46, &quot;label&quot;: &quot;ROI 梯形&quot;}"><img src="assets/img/tasks/road/01-roi.jpg" alt="" loading="lazy"><span><b>梯形 ROI：只看前方路面</b><small>② ROI</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/road/02-gray-blur.jpg" data-tag="③ 预处理" data-label="灰度 + 高斯平滑" data-see="ROI 内灰度图，路面颗粒被压平。" data-what="灰度化后用 5×5 高斯降噪。" data-why="Canny 对噪声敏感，先平滑。" data-risk="平滑太强会让远处虚线消失。" data-anno="{&quot;x&quot;: 10, &quot;y&quot;: 52, &quot;w&quot;: 80, &quot;h&quot;: 46, &quot;label&quot;: &quot;路面灰度&quot;}"><img src="assets/img/tasks/road/02-gray-blur.jpg" alt="" loading="lazy"><span><b>灰度 + 高斯平滑</b><small>③ 预处理</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/road/03-canny.jpg" data-tag="④ 边缘" data-label="Canny：路面标记变边缘点" data-see="白色虚线、路缘、接缝都变成边缘点。" data-what="Canny 在 ROI 内提取单像素边缘。" data-why="霍夫需要的是边缘点集合。" data-risk="阈值过高虚线断裂，过低接缝/纹理全进来。" data-anno="{&quot;x&quot;: 10, &quot;y&quot;: 52, &quot;w&quot;: 80, &quot;h&quot;: 46, &quot;label&quot;: &quot;边缘点&quot;}"><img src="assets/img/tasks/road/03-canny.jpg" alt="" loading="lazy"><span><b>Canny：路面标记变边缘点</b><small>④ 边缘</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/road/04-hough.jpg" data-tag="⑤ 霍夫" data-label="HoughLinesP：所有候选线段" data-see="很多黄色线段：有些沿车道，有些来自路缘/接缝/阴影。" data-what="边缘点对 (ρ, θ) 累加器投票，峰值反投影为线段。" data-why="即使虚线断开，同一方向的点仍能共同投票。" data-risk="阈值低→候选爆炸；阈值高→弱车道线漏检。" data-anno="{&quot;x&quot;: 10, &quot;y&quot;: 45, &quot;w&quot;: 80, &quot;h&quot;: 52, &quot;label&quot;: &quot;候选线段&quot;}"><img src="assets/img/tasks/road/04-hough.jpg" alt="" loading="lazy"><span><b>HoughLinesP：所有候选线段</b><small>⑤ 霍夫</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="5" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/road/05-lanes.jpg" data-tag="⑥ 结果" data-label="按斜率/位置筛选左右车道候选" data-see="绿色 = 左车道候选，橙色 = 右车道候选。" data-what="按斜率范围与线段中点位置分左右，再按长度排序。" data-why="几何约束把“像直线”变成“像车道”。" data-risk="弯道、护栏、阴影仍可能误检；真实系统还需多帧跟踪与语义。" data-anno="{&quot;x&quot;: 10, &quot;y&quot;: 45, &quot;w&quot;: 80, &quot;h&quot;: 52, &quot;label&quot;: &quot;左右车道候选&quot;}"><img src="assets/img/tasks/road/05-lanes.jpg" alt="" loading="lazy"><span><b>按斜率/位置筛选左右车道候选</b><small>⑥ 结果</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/road/00-original.jpg" alt="道路原图">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/road/00-original.jpg" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 6</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat src = cv::imread(&quot;road.jpg&quot;);</span>
+<span class="p2-code-line" data-step="all">    if (src.empty()) return 1;</span>
+<span class="p2-code-line" data-step="2">    cv::Mat gray, blur, edges;</span>
+<span class="p2-code-line" data-step="2">    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);</span>
+<span class="p2-code-line" data-step="2">    cv::GaussianBlur(gray, blur, cv::Size(5, 5), 1.2);</span>
+<span class="p2-code-line" data-step="3">    cv::Canny(blur, edges, 50, 140);</span>
+<span class="p2-code-line" data-step="2">    // ROI：只保留梯形路面区域（示意：用 fillPoly 构造 mask 后 bitwise_and）</span>
+<span class="p2-code-line" data-step="4">    std::vector&lt;cv::Vec4i&gt; lines;</span>
+<span class="p2-code-line" data-step="4">    cv::HoughLinesP(edges, lines, 1, CV_PI / 180, 30, 35, 12);</span>
+<span class="p2-code-line" data-step="5">    for (auto&amp; l : lines) {</span>
+<span class="p2-code-line" data-step="5">        double slope = double(l[3] - l[1]) / (l[2] - l[0] + 1e-6);</span>
+<span class="p2-code-line" data-step="5">        if (slope &lt; -0.55 &amp;&amp; slope &gt; -2.4) { /* 左车道候选 */ }</span>
+<span class="p2-code-line" data-step="5">        if (slope &gt; 0.50 &amp;&amp; slope &lt; 1.7)  { /* 右车道候选 */ }</span>
+<span class="p2-code-line" data-step="5">    }</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;edges.png&quot;, edges);</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
+
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>同样从边缘里找几何，输出该选哪一种？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/road/04-hough.jpg" data-title="HoughLines 标准直线" data-alt="HoughLines 标准直线 结果" data-verdict="输出 (ρ, θ) 无限直线，适合需要全局直线模型/方向的场景；不能直接给出线段端点。"><img src="assets/img/tasks/road/04-hough.jpg" alt="HoughLines 标准直线 输出" loading="lazy"><span><b>HoughLines 标准直线<span class="p2-badge">整条直线</span></b><small>输出 (ρ, θ) 无限直线，适合需要全局直线模型/方向的场景；不能直接给出线段端点。</small></span></button>
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/road/05-lanes.jpg" data-title="HoughLinesP 概率线段" data-alt="HoughLinesP 概率线段 结果" data-verdict="输出有限线段端点，可按长度/斜率/位置筛选，适合车道线、矩形边等任务。"><img src="assets/img/tasks/road/05-lanes.jpg" alt="HoughLinesP 概率线段 输出" loading="lazy"><span><b>HoughLinesP 概率线段<span class="p2-badge">车道首选</span></b><small>输出有限线段端点，可按长度/斜率/位置筛选，适合车道线、矩形边等任务。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/road/03-canny.jpg" data-title="只交付 Canny 边缘" data-alt="只交付 Canny 边缘 结果" data-verdict="只有边缘点，没有几何模型；无法直接判断“哪条是左车道、哪条是右车道”，还需要后续拟合或投票。"><img src="assets/img/tasks/road/03-canny.jpg" alt="只交付 Canny 边缘 输出" loading="lazy"><span><b>只交付 Canny 边缘<span class="p2-badge">不完整</span></b><small>只有边缘点，没有几何模型；无法直接判断“哪条是左车道、哪条是右车道”，还需要后续拟合或投票。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/road/04-hough.jpg" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
+
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：每个边缘点如何在参数空间画正弦并投票</h2></div><p>点击开始投票：左侧边缘点逐个加入，右侧 (θ, ρ) 累加器逐渐变亮；拖动阈值看峰值如何变成直线。</p></div>
+  
+<div class="p2-lab-grid" data-lab="hough">
+  <div class="p2-lab-canvas"><canvas id="labHough" width="680" height="284"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labHoughThreshold">投票阈值 <output id="labHoughThresholdOut">20</output></label><input id="labHoughThreshold" type="range" min="8" max="40" value="20"></div>
+    <button class="p2-btn primary" id="labHoughPlay" type="button">▶ 开始投票</button>
+    <div class="p2-lab-status" id="labHoughStatus">正在准备边缘点…</div>
+    <p class="p2-lab-note">教学用简化累加器（θ 1°、ρ 1px）；OpenCV 用 <code>HoughLines()</code>/<code>HoughLinesP()</code>，分辨率与阈值参数含义相同。</p>
+  </div>
 </div>
-<div class="labgrid"><figure><figcaption>① 输入边缘点（白色）</figcaption><canvas id="edgeCanvas" width="320" height="220"></canvas></figure><figure><figcaption>② 直线投票结果（青色线）</figcaption><canvas id="lineCanvas" width="320" height="220"></canvas></figure><figure><figcaption>③ 圆心投票结果（橙色圆）</figcaption><canvas id="circleCanvas" width="320" height="220"></canvas></figure></div>
-<div class="stats"><div class="stat"><b id="lineCount">—</b><span>检测到的直线候选</span></div><div class="stat"><b id="circleCount">—</b><span>检测到的圆候选</span></div><div class="stat"><b id="edgeCount">—</b><span>参与投票的边缘点</span></div></div>
-<p id="houghStatus" class="result" aria-live="polite">正在执行参数空间投票。</p>
-<p class="note">本实验在小型合成边缘图上实际建立直线参数累加器，并对固定半径的圆心候选进行投票。它用于解释“投票峰值”的概念，不是 OpenCV HoughLinesP 或 HOUGH_GRADIENT 的内部实现。真实图像通常需要先做降噪和 Canny 边缘检测。</p></section>
-<section><h2>4. 直线霍夫变换：把图像中的点换成参数空间中的曲线</h2>
-<h3>4.1 为什么不直接用 y = kx + b？</h3>
-<p>直线常见写法是 <code>y = kx + b</code>，其中 k 是斜率、b 是截距。但竖直线的斜率趋向无穷大，不适合用普通有限数值表示。霍夫变换常用法线参数形式：用一条直线到坐标原点的有符号距离 rho，以及法线方向角 theta 描述直线。</p>
-<div class="formula">ρ = x cos(θ) + y sin(θ)</div>
-<p>这里 (x,y) 是图像中的边缘点坐标；ρ 是从原点到直线的有符号垂直距离（像素）；θ 是直线法线与 x 轴的夹角。注意 θ 描述的是<strong>法线方向</strong>，不是直线本身的倾斜角。</p>
-<h3>4.2 一个边缘点为什么会变成一条曲线？</h3>
-<p>假设图像中有一个边缘点 (x,y)=(30,40)。经过这个点的直线有无数条。对于每个可能的 θ，都能根据公式计算出对应的 ρ。因此固定一个图像点，在 (θ,ρ) 参数空间中会形成一条曲线：</p>
-<div class="formula">ρ(θ) = 30 cos(θ) + 40 sin(θ)</div>
-<p>如果三个图像点真的落在同一条直线上，它们对应的参数曲线就会在同一个 (θ,ρ) 附近相交。累加器（Accumulator）记录每个参数格子收到多少票；票数较高的格子就是直线候选。</p>
-<p><strong>数值小例子：</strong>当 θ=0° 时，ρ=x，所以一条竖直线 x=30 上的点都给 (θ=0°, ρ=30) 投票。对于水平线 y=40，θ=90° 时 ρ=y=40。一个角度格和一个距离格因此可以表示一条候选直线。</p>
-<h3>4.3 累加器、分辨率和阈值</h3>
-<ul><li><strong>θ 分辨率：</strong>角度采样间隔。间隔越小，方向表示越细，但累加器更大、计算量更高。</li><li><strong>ρ 分辨率：</strong>距离采样间隔，常见以像素为单位。越细越精确，但投票更分散，对噪声和量化更敏感。</li><li><strong>threshold：</strong>一个参数格至少需要多少票才作为候选。阈值太低会产生大量假线；太高会漏掉短线、断线或边缘点较少的线。</li><li><strong>局部峰值抑制：</strong>同一条线附近多个相邻参数格可能都获得高票，需要在邻域中保留代表性峰值，避免重复输出相近直线。</li></ul>
-<p>霍夫空间中的峰值不是“线段长度”。一条长直线通常支持更多边缘点，但遮挡、边缘采样、图像裁切都会影响票数；阈值需要结合分辨率、图像尺寸和目标长度调整。</p></section>
-<section><h2>5. 标准霍夫直线与概率霍夫线段：输出有什么不同？</h2>
-<table><tr><th>API</th><th>输出</th><th>关键参数</th><th>常见用途</th></tr>
-<tr><td><code>HoughLines()</code></td><td>每条直线的 (rho, theta) 参数</td><td>rho、theta、threshold</td><td>估计长直线方向、道路/建筑结构方向、全局几何布局</td></tr>
-<tr><td><code>HoughLinesP()</code></td><td>线段端点 (x1,y1,x2,y2)</td><td>rho、theta、threshold、minLineLength、maxLineGap</td><td>提取可测长度的杆件、车道线段、矩形边缘</td></tr></table>
-<p><code>HoughLinesP()</code> 中的 P 表示概率式霍夫线段检测。它通常利用随机/概率式策略减少计算，再从候选线段中输出端点。对使用者来说，最重要的是它返回的是<strong>有限线段</strong>，而标准 <code>HoughLines()</code> 返回的是参数化无限直线。</p>
-<ul><li><code>minLineLength</code>：线段最小长度。提高它可以过滤短碎线，但也可能丢掉真实短目标。</li><li><code>maxLineGap</code>：同一线段上允许连接的最大间隙。调大可能把被遮挡的线段连接起来，也可能错误跨过背景空隙。</li></ul>
-<p class="callout">如果业务要知道“这根杆从哪里开始、到哪里结束”，优先考虑 HoughLinesP；如果只需要方向和整条直线模型，HoughLines 的 rho/theta 表示更直接。</p></section>
-<section><h2>6. 霍夫圆检测：圆心和半径都是未知量</h2>
-<h3>6.1 一个圆需要三个参数</h3>
-<p>二维平面中的圆可由圆心 (a,b) 和半径 r 描述。边界点 (x,y) 满足：</p>
-<div class="formula">(x − a)² + (y − b)² = r²</div>
-<p>当 r 已知时，一个边缘点对应一圈可能的圆心；多个边缘点的圆心候选相交，就能找到可能的圆心。当半径也未知时，搜索空间会多出一个维度，因此圆检测比单一尺寸的直线检测更复杂。</p>
-<h3>6.2 OpenCV HOUGH_GRADIENT 的直觉</h3>
-<p>OpenCV 常用的 <code>cv::HoughCircles()</code> 方法是 <code>HOUGH_GRADIENT</code>。它利用图像梯度方向帮助推测圆心候选，不是对每个边缘点无差别地遍历所有圆心。随后通过累加器和半径搜索验证候选圆。梯度方向能减少搜索，但噪声、反光、边缘不完整以及圆半径范围设置不当仍会影响结果。</p>
-<table><tr><th>参数</th><th>含义</th><th>调节方向与风险</th></tr>
-<tr><td><code>dp</code></td><td>圆心累加器分辨率与输入图像分辨率的反比</td><td>dp=1 表示累加器分辨率与图像相同；增大 dp 可降低计算和内存，但圆心定位更粗</td></tr>
-<tr><td><code>minDist</code></td><td>检测圆心之间的最小距离</td><td>太小可能对同一圆重复检测；太大可能压掉相邻真实圆</td></tr>
-<tr><td><code>param1</code></td><td>内部 Canny 边缘检测的高阈值（低阈值通常按其一半使用）</td><td>影响哪些边缘参与候选生成；它不是圆心投票阈值</td></tr>
-<tr><td><code>param2</code></td><td>圆心累加器阈值</td><td>越小越容易接受候选，也更容易出现假圆；越大越严格，可能漏检</td></tr>
-<tr><td><code>minRadius / maxRadius</code></td><td>半径搜索范围，单位像素</td><td>尽量根据目标尺寸先缩小范围；搜索范围过宽会增加误检和计算量</td></tr></table>
-<p><strong>实验策略：</strong>先从图像中估计目标大概尺寸，设置合理半径范围；再调 <code>param1</code> 控制边缘证据，最后调 <code>param2</code> 控制接受圆心候选的严格程度。一次只改一个参数，才能知道结果变化来自哪里。</p></section>
-<section><h2>7. C++ / OpenCV 实践</h2>
-<pre>#include &lt;opencv2/opencv.hpp&gt;
-#include &lt;iostream&gt;
-#include &lt;vector&gt;
+</section>
 
-int main() {
-    cv::Mat src = cv::imread("parts.png", cv::IMREAD_COLOR);
-    if (src.empty()) {
-        std::cerr << "cannot open parts.png\n";
-        return 1;
-    }
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>阈值与分辨率的权衡</h3><p>累加器阈值低→假直线多；高→弱证据真实直线漏检。θ/ρ 分辨率越细，精度越高但累加器更大、更慢。</p></div>
+<div class="p2-mini"><h3>候选 ≠ 语义</h3><p>霍夫只保证“很多边缘点落在同一条直线上”；道路接缝、护栏、阴影都能满足。车道线还需要 ROI、方向/位置约束、多帧跟踪。</p></div>
+<div class="p2-mini"><h3>圆检测是三维投票</h3><p>HoughCircles 的圆心 (a,b) 与半径 r 都是未知量；固定 r 时是二维圆心投票。弧太短、干扰边缘多时仍会失效；圆孔呈椭圆时应先做透视矫正或改椭圆拟合。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>工件圆孔检测：灰度 + 降噪 → HoughCircles → 按半径/圆心距/ROI 筛选 → 标定换算尺寸；若目标轮廓清晰闭合，也可直接用轮廓/多边形逼近，不必为用霍夫而用霍夫。</p>
+</section>
 
-    cv::Mat gray, blurred, edges;
-    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
-    cv::GaussianBlur(gray, blurred, cv::Size(5, 5), 1.2);
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>原图</span><i>→</i><span>ROI 梯形</span><i>→</i><span>灰度 + 高斯</span><i>→</i><span>Canny</span><i>→</i><span>HoughLinesP 候选</span><i>→</i><span>斜率/位置筛选</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>一个圆孔在相机画面中呈现明显椭圆。继续扩大 HoughCircles 的半径范围，能从根本上解决吗？</p>
+    <details><summary>查看参考思路</summary><p>不能。半径范围只改变圆模型的搜索范围，无法让圆模型表达椭圆。需要先做平面透视矫正，或改用椭圆拟合等模型。</p></details>
+  </div>
+</section>
 
-    // 先查看边缘图：阈值要结合图像对比度调整
-    cv::Canny(blurred, edges, 60, 150);
+<section class="p2-section courseware-links" id="courseware">
 
-    // 标准霍夫：输出 rho / theta 参数，不是线段端点
-    std::vector<cv::Vec2f> lines;
-    cv::HoughLines(edges, lines, 1.0, CV_PI / 180.0, 80);
-
-    cv::Mat lineView = src.clone();
-    for (size_t i = 0; i < lines.size(); ++i) {
-        float rho = lines[i][0];
-        float theta = lines[i][1];
-        double a = std::cos(theta), b = std::sin(theta);
-        double x0 = a * rho, y0 = b * rho;
-        cv::Point p1(cvRound(x0 + 1000 * (-b)),
-                     cvRound(y0 + 1000 * a));
-        cv::Point p2(cvRound(x0 - 1000 * (-b)),
-                     cvRound(y0 - 1000 * a));
-        cv::line(lineView, p1, p2, cv::Scalar(0, 255, 0), 2);
-    }
-
-    // 概率霍夫：输出有限线段的两个端点
-    std::vector<cv::Vec4i> segments;
-    cv::HoughLinesP(edges, segments, 1.0, CV_PI / 180.0,
-                    50, 40, 12);
-    cv::Mat segmentView = src.clone();
-    for (size_t i = 0; i < segments.size(); ++i) {
-        cv::line(segmentView,
-                 cv::Point(segments[i][0], segments[i][1]),
-                 cv::Point(segments[i][2], segments[i][3]),
-                 cv::Scalar(0, 255, 255), 2);
-    }
-
-    // 霍夫圆：输入灰度图；半径范围应按实际目标估计
-    std::vector<cv::Vec3f> circles;
-    cv::HoughCircles(blurred, circles, cv::HOUGH_GRADIENT,
-                     1.2, 30, 150, 32, 8, 60);
-
-    cv::Mat circleView = src.clone();
-    for (size_t i = 0; i < circles.size(); ++i) {
-        cv::Point center(cvRound(circles[i][0]),
-                         cvRound(circles[i][1]));
-        int radius = cvRound(circles[i][2]);
-        cv::circle(circleView, center, 3,
-                   cv::Scalar(0, 255, 0), -1);
-        cv::circle(circleView, center, radius,
-                   cv::Scalar(0, 0, 255), 2);
-    }
-
-    cv::imwrite("edges.png", edges);
-    cv::imwrite("hough_lines.png", lineView);
-    cv::imwrite("hough_segments.png", segmentView);
-    cv::imwrite("hough_circles.png", circleView);
-    std::cout << "lines=" << lines.size()
-              << ", segments=" << segments.size()
-              << ", circles=" << circles.size() << "\n";
-    return 0;
-}</pre>
-<p><strong>输入约定：</strong><code>parts.png</code> 是彩色 BGR 图。直线检测使用 Canny 输出的 8-bit 单通道边缘图；圆检测传入高斯平滑后的灰度图，由 <code>HoughCircles()</code> 内部执行梯度相关处理。示例参数是实验起点，不是适用于所有图片的固定值。</p>
-<p><strong>直线绘制为什么延长 1000 像素：</strong>rho/theta 描述的是无限直线，没有端点。代码先算出直线上一点，再沿着直线方向向两侧延伸，得到两个足够远的绘制点。实际项目应按图像尺寸选择延伸长度或裁剪到图像范围。</p>
-<p><strong>圆输出是什么：</strong><code>Vec3f</code> 的三个分量依次是圆心 x、圆心 y 和半径，单位都是像素。绘制圆心标记和圆周只是为了可视化，并不意味着算法已经判断该圆属于哪一种现实物体。</p>
-<p><strong>编译运行：</strong>使用 OpenCV 4.x，链接 core、imgproc、imgcodecs。检查 <code>edges.png</code> 是否保留了目标边缘，再观察三种检测输出。若结果很多或为空，先检查输入边缘图，再调整阈值和几何范围。</p></section>
-<section><h2>8. 失败边界与常见误区</h2>
-<ul>
-<li><strong>把霍夫变换当成边缘检测：</strong>它通常消费边缘图或梯度信息，寻找几何模型；它不会替代 Canny、Sobel 或分割。</li>
-<li><strong>认为每个高票峰都是真实目标：</strong>窗框、砖缝、文字、纹理和噪声也能形成高票直线。应结合 ROI、方向范围、长度、位置和业务约束筛选。</li>
-<li><strong>混淆 theta 与直线角度：</strong>公式中的 theta 是直线法线角度。把它直接当作线段方向角会相差 90°（按相应角度约定换算）。</li>
-<li><strong>把 HoughLines 输出当成线段：</strong>它返回 rho/theta 参数，不包含端点。需要端点时使用 HoughLinesP，或结合图像范围与其他方法裁剪直线。</li>
-<li><strong>threshold 设得越低越好：</strong>阈值低会让弱线也进入候选，同时产生更多误检和重复线；阈值高会漏掉短线、弱边缘和被遮挡的线。</li>
-<li><strong>maxLineGap 设得过大：</strong>可能把本来不相连的两条平行或共线结构连接起来。要结合目标真实断裂尺度设置。</li>
-<li><strong>圆检测把椭圆当圆：</strong>斜视下的圆形平面常投影为椭圆；此时圆模型不再符合图像几何，应考虑透视矫正、椭圆拟合或相机标定。</li>
-<li><strong>圆半径范围随意设置：</strong>范围太宽会扩大搜索并增加假候选；范围太窄则漏掉尺寸变化的目标。先估计像素尺度再设 minRadius/maxRadius。</li>
-<li><strong>把 param1 和 param2 混为一谈：</strong>param1 控制内部 Canny 边缘检测阈值；param2 控制圆心累加器接受阈值。一个影响边缘证据，一个影响圆候选筛选。</li>
-<li><strong>只看检测数量，不检查位置：</strong>检测到圆不代表圆心、半径足够准确。应用中应叠加结果、检查误差，并用已知尺寸样本验证。</li>
-<li><strong>没有先降噪：</strong>噪声会制造大量边缘点并污染投票。可尝试高斯/中值滤波，但滤波过强也会抹掉细线和弱圆弧。</li>
-<li><strong>忽略图像分辨率变化：</strong>缩放图像后 rho、minLineLength、minDist、minRadius 和 maxRadius 等像素参数也要重新评估，不能直接照搬原值。</li>
-</ul></section>
-<section><h2>9. 真实任务中的组合方式</h2>
-<p><strong>车道线候选提取：</strong>相机图像 → 灰度/颜色筛选 → ROI 限定道路区域 → 高斯降噪 → Canny → HoughLinesP → 按方向、长度和位置过滤 → 多帧跟踪与拟合。霍夫线段是候选证据，不是完整车道理解；弯道通常不能用一条直线描述。</p>
-<p><strong>圆孔或圆形零件检测：</strong>光照校正/降噪 → 灰度图 → HoughCircles → 根据半径、圆心间距和 ROI 筛选 → 与标定尺度换算物理尺寸 → 抽样复核。若孔边缘被遮挡，霍夫可以利用部分圆弧投票，但圆弧太短或干扰边缘太多时仍会失效。</p>
-<p><strong>矩形工件定位：</strong>边缘检测 → HoughLinesP 找到候选线段 → 根据方向和交点组合出四条边 → 计算交点和四边形 → 透视矫正。若目标轮廓清晰且闭合，也可以直接使用轮廓多边形逼近；不必为了使用霍夫而使用霍夫。</p>
-<p class="callout"><strong>选择口诀：</strong>需要全局直线模型或方向，考虑 HoughLines；需要可用的有限线段，考虑 HoughLinesP；需要近似圆形目标，考虑 HoughCircles；目标不规则或边界本身就是测量对象，优先考虑轮廓分析。</p></section>
-<section><h2>10. 理解检查</h2>
-<p><strong>题目一：</strong>直线方程使用 <code>ρ = x cosθ + y sinθ</code>。这里 θ 是直线本身的方向角，还是它的法线方向角？为什么使用这种表达能避免竖直线斜率无穷大的问题？</p>
-<details><summary>查看参考思路</summary><p>θ 是直线法线方向角。rho 是原点到直线的有符号垂直距离。它不依赖斜率，因此竖直线也能用有限的 rho 和 theta 表示。</p></details>
-<p><strong>题目二：</strong>你需要在图像中得到一根金属杆的两个端点。HoughLines 和 HoughLinesP 应优先选择哪一个？</p>
-<details><summary>查看参考思路</summary><p>优先考虑 HoughLinesP，因为它输出有限线段的两个端点。HoughLines 只输出 rho/theta 参数，需要自己结合图像范围计算并裁剪端点。</p></details>
-<p><strong>题目三：</strong>圆检测结果出现大量假圆。你把 param2 调高后，假圆减少，但有些真实圆也消失了。这个现象说明什么？</p>
-<details><summary>查看参考思路</summary><p>param2 是圆心累加器接受阈值。调高后筛选更严格，假候选减少，但边缘证据较弱的真实圆也可能达不到阈值。这是召回率与误检之间的权衡，不存在对所有图片都正确的固定参数。</p></details>
-<p><strong>题目四：</strong>一个圆孔在相机画面中呈现明显椭圆。继续扩大 HoughCircles 的半径范围，能从根本上解决吗？</p>
-<details><summary>查看参考思路</summary><p>不能。半径范围只改变圆模型的搜索范围，无法让圆模型表达椭圆。需要先做平面透视矫正，或改用椭圆拟合等模型。</p></details>
-<p><strong>动手任务：</strong>拍摄或找一张包含多条直线和圆形物体的图片。保存灰度图、Canny 边缘图、HoughLinesP 结果和 HoughCircles 结果。每次只改变一个参数，记录检测数量和误检位置，最后说明参数变化为什么带来这些结果。</p></section>
-<section id="courseware" class="courseware-links">
 <h2>配套课件（dip19）</h2>
 <p>本页讲霍夫直线与圆检测，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -201,77 +150,10 @@ int main() {
 <p class="cw-note">课件用 (ρ,θ) 参数空间和机场跑道例子讲直线霍夫；本页实验补充了 HoughLinesP、HoughCircles 以及 OpenCV 参数的影响。</p>
 </section>
 </main>
-<script>
-(function(){
-  var W=320,H=220,edge=new Uint8Array(W*H);
-  var edgeCanvas=document.getElementById('edgeCanvas'),lineCanvas=document.getElementById('lineCanvas'),circleCanvas=document.getElementById('circleCanvas');
-  var ec=edgeCanvas.getContext('2d'),lc=lineCanvas.getContext('2d'),cc=circleCanvas.getContext('2d');
-  function set(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<W&&y>=0&&y<H)edge[y*W+x]=1;}
-  function line(x1,y1,x2,y2){var dx=Math.abs(x2-x1),sx=x1<x2?1:-1,dy=-Math.abs(y2-y1),sy=y1<y2?1:-1,err=dx+dy;while(true){set(x1,y1);if(x1===x2&&y1===y2)break;var e2=2*err;if(e2>=dy){err+=dy;x1+=sx;}if(e2<=dx){err+=dx;y1+=sy;}}}
-  function arc(cx,cy,r,start,end){for(var a=start;a<=end;a+=0.012)set(cx+r*Math.cos(a),cy+r*Math.sin(a));}
-  function makeEdges(){
-    edge.fill(0);
-    // 两段共线斜线：中间有缺口，模拟遮挡
-    line(24,174,104,118);line(134,97,177,67);
-    // 水平结构线和短竖线
-    line(36,48,124,48);line(206,28,206,83);
-    // 一段圆弧和独立圆弧碎片
-    arc(246,151,31,-2.5,2.55);
-    // 轻微噪声
-    var seed=73;for(var i=0;i<32;i++){seed=(seed*9301+49297)%233280;var x=seed%W;seed=(seed*9301+49297)%233280;var y=seed%H;set(x,y);}
-  }
-  function drawBase(ctx){
-    var img=ctx.createImageData(W,H);for(var i=0;i<edge.length;i++){var p=i*4,v=edge[i]?238:9;img.data[p]=v;img.data[p+1]=v;img.data[p+2]=v;img.data[p+3]=255;}ctx.putImageData(img,0,0);
-  }
-  function drawLine(ctx,rho,theta,color,width){
-    var a=Math.cos(theta),b=Math.sin(theta),x0=a*rho,y0=b*rho;
-    var p1={x:x0+1000*(-b),y:y0+1000*a},p2={x:x0-1000*(-b),y:y0-1000*a};
-    var t0=0,t1=1,dx=p2.x-p1.x,dy=p2.y-p1.y;
-    var tests=[[-dx,p1.x],[dx,W-1-p1.x],[-dy,p1.y],[dy,H-1-p1.y]],ok=true;
-    for(var i=0;i<tests.length;i++){var p=tests[i][0],q=tests[i][1];if(p===0){if(q<0)ok=false;}else{var r=q/p;if(p<0){if(r>t1)ok=false;else if(r>t0)t0=r;}else{if(r<t0)ok=false;else if(r<t1)t1=r;}}}
-    if(ok){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(p1.x+t0*dx,p1.y+t0*dy);ctx.lineTo(p1.x+t1*dx,p1.y+t1*dy);ctx.stroke();}
-  }
-  function detectLines(threshold){
-    var points=[];for(var i=0;i<edge.length;i++)if(edge[i])points.push([i%W,Math.floor(i/W)]);
-    var diag=Math.ceil(Math.sqrt(W*W+H*H)),rhoBins=2*diag+1,thetaBins=180,acc=new Uint16Array(rhoBins*thetaBins);
-    var cos=[],sin=[];for(var t=0;t<thetaBins;t++){var rad=t*Math.PI/180;cos[t]=Math.cos(rad);sin[t]=Math.sin(rad);}
-    for(var p=0;p<points.length;p++){var x=points[p][0],y=points[p][1];for(var t=0;t<thetaBins;t++){var rho=Math.round(x*cos[t]+y*sin[t])+diag;acc[t*rhoBins+rho]++;}}
-    var peaks=[];
-    for(var t=0;t<thetaBins;t++)for(var r=0;r<rhoBins;r++){
-      var v=acc[t*rhoBins+r];if(v<threshold)continue;var isMax=true;
-      for(var dt=-3;dt<=3&&isMax;dt++)for(var dr=-5;dr<=5;dr++){if(!dt&&!dr)continue;var nt=(t+dt+thetaBins)%thetaBins,nr=r+dr;if(nr<0||nr>=rhoBins)continue;if(acc[nt*rhoBins+nr]>v){isMax=false;break;}}
-      if(isMax)peaks.push({votes:v,theta:t*Math.PI/180,rho:r-diag});
-    }
-    peaks.sort(function(a,b){return b.votes-a.votes;});
-    return {points:points,peaks:peaks.slice(0,8)};
-  }
-  function detectCircles(points,radius,threshold){
-    var step=5,aw=Math.ceil(W/step),ah=Math.ceil(H/step),acc=new Uint16Array(aw*ah),angles=48;
-    for(var i=0;i<points.length;i++){
-      var x=points[i][0],y=points[i][1];
-      for(var a=0;a<angles;a++){var ang=a*2*Math.PI/angles,cx=Math.round((x-radius*Math.cos(ang))/step),cy=Math.round((y-radius*Math.sin(ang))/step);if(cx>=0&&cx<aw&&cy>=0&&cy<ah)acc[cy*aw+cx]++;}
-    }
-    var candidates=[];
-    for(var y=0;y<ah;y++)for(var x=0;x<aw;x++){var v=acc[y*aw+x];if(v<threshold)continue;var max=true;for(var dy=-2;dy<=2&&max;dy++)for(var dx=-2;dx<=2;dx++){var xx=x+dx,yy=y+dy;if(xx<0||xx>=aw||yy<0||yy>=ah)continue;if(acc[yy*aw+xx]>v){max=false;break;}}if(max)candidates.push({x:x*step,y:y*step,votes:v});}
-    candidates.sort(function(a,b){return b.votes-a.votes;});
-    var chosen=[];for(var j=0;j<candidates.length;j++){var c=candidates[j],far=true;for(var k=0;k<chosen.length;k++){var dx=c.x-chosen[k].x,dy=c.y-chosen[k].y;if(dx*dx+dy*dy<18*18){far=false;break;}}if(far)chosen.push(c);if(chosen.length>=6)break;}
-    return chosen;
-  }
-  function render(){
-    var lt=Number(document.getElementById('lineThreshold').value),cth=Number(document.getElementById('circleThreshold').value),radius=Number(document.getElementById('demoRadius').value);
-    document.getElementById('lineThresholdValue').textContent=lt;document.getElementById('circleThresholdValue').textContent=cth;document.getElementById('demoRadiusValue').textContent=radius+' px';
-    var lines=detectLines(lt),circles=detectCircles(lines.points,radius,cth);
-    drawBase(ec);drawBase(lc);drawBase(cc);
-    lines.peaks.forEach(function(p){drawLine(lc,p.rho,p.theta,'#67d5d0',1.7);});
-    circles.forEach(function(c){cc.strokeStyle='#f2b66d';cc.lineWidth=2;cc.beginPath();cc.arc(c.x,c.y,radius,0,Math.PI*2);cc.stroke();cc.fillStyle='#f2b66d';cc.beginPath();cc.arc(c.x,c.y,3,0,Math.PI*2);cc.fill();});
-    document.getElementById('lineCount').textContent=lines.peaks.length;
-    document.getElementById('circleCount').textContent=circles.length;
-    document.getElementById('edgeCount').textContent=lines.points.length;
-    document.getElementById('houghStatus').textContent='当前阈值下得到 '+lines.peaks.length+' 条直线候选、'+circles.length+' 个固定半径圆候选。阈值越高，候选通常越少；没有候选不代表图中绝对没有几何结构。';
-  }
-  ['lineThreshold','circleThreshold','demoRadius'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
-  document.getElementById('houghReset').addEventListener('click',function(){document.getElementById('lineThreshold').value=28;document.getElementById('circleThreshold').value=50;document.getElementById('demoRadius').value=29;render();});
-  makeEdges();render();
-})();
-</script>
-</body></html>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

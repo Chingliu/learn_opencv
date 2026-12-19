@@ -1,128 +1,146 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>灰度化、直方图与对比度增强 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}.wrap{width:min(920px,calc(100% - 36px));margin:auto}nav{padding:16px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px}
-header{padding:42px 0 24px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(30px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}.lab-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.lab-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#dce9fb}.lab-controls input{accent-color:var(--cyan)}.lab-controls select,.lab-controls button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px}.lab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lab-grid figure{margin:0;min-width:0}.lab-grid figcaption{font-size:13px;color:var(--muted);margin-bottom:6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:8px}.lab-status{color:var(--cyan);font-size:14px}.scene-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}.scene-gallery figure{margin:0;min-width:0;padding:10px;background:#0b1627;border:1px solid #31445f;border-radius:10px}.scene-gallery img{display:block;width:100%;height:200px;object-fit:cover;background:#080f1b;border-radius:7px}.scene-gallery .exposure-over img{object-position:50% 0%}.scene-gallery .exposure-normal img{object-position:50% 50%}.scene-gallery .exposure-under img{object-position:50% 100%}.scene-gallery figcaption{font-size:13px;color:#dce9fb;margin-top:8px}.photo-hist{margin-top:9px;padding-top:8px;border-top:1px solid #31445f}.photo-hist canvas{width:100%;height:auto;background:#080f1b;border-radius:6px}.photo-hist-status{font-size:11px;color:#a5b5ca;margin-top:3px}.scene-gallery figcaption strong{color:var(--cyan)}.image-credit{font-size:12px;color:var(--muted);margin-top:6px}.image-credit a{text-decoration:underline;text-underline-offset:3px}@media(max-width:650px){.lab-grid{grid-template-columns:1fr}.scene-gallery{grid-template-columns:1fr}.scene-gallery img{height:200px}}
-.visual-lab[hidden]{display:none}.visual-lab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}.visual-card{min-width:0;padding:12px;background:#0b1627;border:1px solid #31445f;border-radius:10px}.visual-card h3{margin:0 0 8px;color:#67d5d0}.visual-card canvas{width:100%;height:auto;image-rendering:auto}.visual-card p{font-size:13px;color:#a5b5ca;margin:8px 0 0}.visual-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0}.visual-controls label{display:flex;align-items:center;gap:8px;color:#dce9fb;font-size:14px}.visual-controls select,.visual-controls input{accent-color:#67d5d0}.visual-controls select{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px}.visual-wide{grid-column:1/-1}.visual-note{font-size:13px;color:#a5b5ca}.hist-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mini-caption{font-size:12px;color:#a5b5ca;margin:4px 0 6px}@media(max-width:650px){.visual-lab,.hist-pair{grid-template-columns:1fr}.visual-wide{grid-column:auto}}.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
-<body><nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">01 · INTENSITY & CONTRAST</div><h1>灰度化、直方图与对比度增强</h1><p>监控画面发灰、夜间照片太暗、零件细节不清楚。第一步不是立刻套增强算法，而是先判断：图像的亮度分布到底出了什么问题？</p></header>
-<main class="wrap">
-<section><h2>1. 真实场景：先诊断，不要急着增强</h2>
-<p>先别急着套“自动增强”。同样是看起来不理想的照片，背后的原因可能完全不同：有的是整体曝光不足，有的是局部区域处在阴影里，有的是高光已经剪裁，还有的只是场景本来就以暗部或亮部为主。</p>
-<div class="scene-gallery">
-<figure class="exposure-over"><img crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg/960px-Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg" alt="同一棵树的过曝照片"><figcaption><strong>过曝：</strong>高光区域接近纯白，树叶和天空的层次变少。观察直方图时，留意右端是否堆积在 255。</figcaption><div class="photo-hist"><div class="mini-caption">实拍照片灰度直方图（0–255）</div><canvas class="real-photo-hist" data-crop="top" width="512" height="140" aria-label="过曝照片真实灰度直方图"></canvas><div class="photo-hist-status" aria-live="polite">正在读取原图像素…</div></div></figure>
-<figure class="exposure-normal"><img crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg/960px-Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg" alt="同一棵树的正常曝光照片"><figcaption><strong>正常曝光：</strong>树冠、树干和天空保留了较多层次。它是对照参考，不代表所有照片都应有相同的直方图形状。</figcaption><div class="photo-hist"><div class="mini-caption">实拍照片灰度直方图（0–255）</div><canvas class="real-photo-hist" data-crop="middle" width="512" height="140" aria-label="正常曝光照片真实灰度直方图"></canvas><div class="photo-hist-status" aria-live="polite">正在读取原图像素…</div></div></figure>
-<figure class="exposure-under"><img crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg/960px-Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg" alt="同一棵树的欠曝照片"><figcaption><strong>欠曝：</strong>暗部细节变得难以分辨。留意直方图左端是否大量堆积在 0。</figcaption><div class="photo-hist"><div class="mini-caption">实拍照片灰度直方图（0–255）</div><canvas class="real-photo-hist" data-crop="bottom" width="512" height="140" aria-label="欠曝照片真实灰度直方图"></canvas><div class="photo-hist-status" aria-live="polite">正在读取原图像素…</div></div></figure>
-<figure><img crossorigin="anonymous" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Dimly_lit_historic_room_interior_with_a_large_window_and_antique_furniture._%2855253988970%29.jpg/960px-Dimly_lit_historic_room_interior_with_a_large_window_and_antique_furniture._%2855253988970%29.jpg" alt="窗户附近明亮、室内家具和角落处于阴影中的室内照片"><figcaption><strong>局部阴影与强反差：</strong>窗户附近很亮，家具和房间角落却明显偏暗。整幅图只看一个平均亮度，很容易忽略“亮处和暗处同时存在”的问题；这类场景值得进一步比较全局增强与 CLAHE。</figcaption><div class="photo-hist"><div class="mini-caption">实拍照片灰度直方图（0–255）</div><canvas class="real-photo-hist" data-crop="full" width="512" height="140" aria-label="局部阴影照片真实灰度直方图"></canvas><div class="photo-hist-status" aria-live="polite">正在读取原图像素…</div></div></figure>
-</div>
-<p class="image-credit">前三张曝光对照图来自同一张原始照片（W.carter / Wikimedia Commons，<a href="https://commons.wikimedia.org/wiki/File:Photo_of_a_tree_as_overexposed_-_normal_-_underexposed.jpg" target="_blank" rel="noopener">原图与来源</a>），按区域裁切展示，CC0 1.0。</p>
-<p class="image-credit">局部阴影照片：Michael Gaylard / Wikimedia Commons，<a href="https://commons.wikimedia.org/wiki/File:Dimly_lit_historic_room_interior_with_a_large_window_and_antique_furniture._(55253988970).jpg" target="_blank" rel="noopener">原图与来源</a>，CC BY 4.0。</p>
-<p>再回到像素数据：假设一张 8-bit 灰度图中，大多数像素集中在 40～90。它并不是没有像素，而是只使用了 0～255 中的一小段亮度范围，所以整体对比度可能偏低，看起来发灰。</p>
-<p>但如果图像已经过曝，大片像素都变成 255，原本的细节已经被剪掉。任何增强算法都不能凭空恢复这些信息；欠曝区域若大量像素已经变成 0，也有同样的问题。</p>
-<p class="callout"><strong>观察时记住：</strong>直方图偏左通常表示像素值偏暗，偏右通常表示像素值偏亮；但它不能单独判定照片“好不好”。夜景、黑色物体或暗调艺术照片本来就可能集中在左侧。要结合图像内容判断：目标细节是否丢失、是否出现大面积纯黑/纯白剪裁，以及你真正想保留的是哪些区域。</p>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>逆光室内：让暗部细节重新可读 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：逆光室内抓拍，左下家具与地板太暗；目标是在不把窗户拉爆的前提下看清暗部。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
+<body>
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">01 · INTENSITY &amp; CONTRAST</span><a href="./02-filtering.html">02 滤波与降噪 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">01 · INTENSITY &amp; CONTRAST</div>
+    <h1>逆光室内：让暗部细节重新可读</h1>
+    <p>这张室内照片里，窗户附近很亮，家具和角落几乎陷进暗部。先别急着套“自动增强”——先判断亮度分布到底出了什么问题，再决定用全局拉伸还是局部增强。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：逆光室内抓拍，左下家具与地板太暗；目标是在不把窗户拉爆的前提下看清暗部。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/room/05-clahe.jpg" alt="目标结果缩略图"><span>目标：暗部家具可辨、窗户保留层次；过曝剪裁区域无法恢复。</span></div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 01 课</span><img src="assets/img/tasks/room/00-original.jpg" alt="室内照片：左侧窗户明亮，右侧家具和地板处于暗部"></div>
 </section>
-<section><h2>2. 场景选择：你究竟想解决什么问题？</h2><table><tr><th>现象 / 目标</th><th>优先考虑</th><th>原因与边界</th></tr><tr><td>只需要明暗结构，不需要颜色</td><td>灰度化</td><td>减少通道，便于后续处理；但会丢失颜色差异。</td></tr><tr><td>想知道亮度集中在哪些范围</td><td>直方图</td><td>用于诊断，不直接修改图像。</td></tr><tr><td>整体亮度范围偏窄</td><td>线性对比度拉伸</td><td>扩展指定区间；可能同时放大噪声。</td></tr><tr><td>不同位置光照差异很大</td><td>CLAHE</td><td>局部均衡并限制增强幅度；可能产生局部噪声或块状感。</td></tr></table><p class="callout"><strong>与降噪的边界：</strong>对比度增强改变灰度值的分布，让已有差异更容易观察；它不负责识别并去除噪声，反而可能把噪点一起放大。若主要问题是随机颗粒或脉冲噪声，先评估第二篇的滤波方法，再决定是否需要增强。这里的“亮度”主要指 8-bit 灰度值/像素强度，不等同于经过标定的物理亮度测量。</p></section>
-<section><h2>2. 场景选择：你究竟想解决什么问题？</h2>
-<p>先看图，再决定算法。下面用同一套可交互示意图，把“要保留什么信息”和“该看哪种处理”对应起来。</p>
-<div class="visual-controls">
-<label>观察场景
-<select id="scenarioMode">
-<option value="color">只要明暗结构：彩色 → 灰度</option>
-<option value="narrow" selected>亮度范围偏窄：拉伸前 → 拉伸后</option>
-<option value="under">整体偏暗：欠曝示意</option>
-<option value="local">光照不均：全局增强 vs 局部增强</option>
-</select></label>
-<label id="stretchControl">拉伸强度 <input id="stretchAmount" type="range" min="1" max="3" value="2"><output id="stretchValue">2</output></label>
-</div>
-<div id="scenarioColor" class="visual-lab" hidden>
-<div class="visual-card"><h3>原图：颜色有助于区分物体</h3><canvas id="colorOriginal" width="320" height="180"></canvas><p>红色和绿色物体在彩色图中容易区分。</p></div>
-<div class="visual-card"><h3>灰度图：只保留明暗</h3><canvas id="colorGray" width="320" height="180"></canvas><p>颜色信息被压成一个灰度值；颜色不同的物体可能变得难以区分。</p></div>
-</div>
-<div id="scenarioNarrow" class="visual-lab">
-<div class="visual-card"><h3>处理前：灰度挤在中间一小段</h3><canvas id="narrowBefore" width="320" height="180"></canvas><p>整体发灰、明暗差异不明显；像素并非不存在，而是可用范围较窄。</p></div>
-<div class="visual-card"><h3>处理后：把有效范围展开</h3><canvas id="narrowAfter" width="320" height="180"></canvas><p>线性拉伸让暗部更暗、亮部更亮；噪声也可能一起被放大。</p></div>
-<div class="visual-card visual-wide"><h3>同一张图的直方图对照</h3><div class="hist-pair"><div><div class="mini-caption">处理前</div><canvas id="narrowHistBefore" width="512" height="150"></canvas></div><div><div class="mini-caption">处理后</div><canvas id="narrowHistAfter" width="512" height="150"></canvas></div></div><p>横轴是灰度值 0–255，纵轴是该灰度值出现的像素数量。拉伸后，分布被展开到更宽的范围。</p></div>
-</div>
-<div id="scenarioUnder" class="visual-lab" hidden>
-<div class="visual-card"><h3>欠曝输入</h3><canvas id="underBefore" width="320" height="180"></canvas><p>整体偏暗，暗部结构不容易看清。</p></div>
-<div class="visual-card"><h3>简单拉亮后</h3><canvas id="underAfter" width="320" height="180"></canvas><p>能看见一部分原有结构，但噪声也会变明显；已经压成纯黑的细节无法凭空恢复。</p></div>
-<div class="visual-card visual-wide"><h3>输入 / 输出直方图</h3><div class="hist-pair"><div><div class="mini-caption">欠曝输入</div><canvas id="underHistBefore" width="512" height="150"></canvas></div><div><div class="mini-caption">拉亮后</div><canvas id="underHistAfter" width="512" height="150"></canvas></div></div></div>
-</div>
-<div id="scenarioLocal" class="visual-lab" hidden>
-<div class="visual-card"><h3>原图：左亮右暗</h3><canvas id="localBefore" width="320" height="180"></canvas><p>整幅图的平均亮度无法描述每个位置的光照状况。</p></div>
-<div class="visual-card"><h3>全局均衡化</h3><canvas id="localGlobal" width="320" height="180"></canvas><p>统一映射整幅图的灰度，局部暗区未必能得到理想改善。</p></div>
-<div class="visual-card"><h3>局部均衡（CLAHE 思路示意）</h3><canvas id="localClahe" width="320" height="180"></canvas><p>分区域观察和增强局部对比度，并限制增强幅度；过强可能放大噪声。</p></div>
-<div class="visual-card"><h3>原图直方图</h3><canvas id="localHist" width="512" height="150"></canvas><p>单张全局直方图不包含像素的位置：相同灰度来自左边还是右边，它都不知道。</p></div>
-</div>
-<p class="visual-note" id="scenarioHint" aria-live="polite">当前展示的是可重复生成的教学示意图；图像与直方图来自同一组像素数据，不是随意绘制的装饰图。</p>
-<table><tr><th>你真正想解决的问题</th><th>先看什么</th><th>优先尝试</th></tr><tr><td>只需要明暗结构，不需要颜色</td><td>灰度图是否仍能区分目标</td><td>灰度化；注意颜色差异可能消失</td></tr><tr><td>想知道亮度集中在哪些范围</td><td>直方图的峰、跨度、两端堆积</td><td>直方图诊断；它本身不修改图像</td></tr><tr><td>整体亮度范围偏窄</td><td>处理前后图像与直方图跨度</td><td>线性拉伸；注意噪声同步增强</td></tr><tr><td>不同位置光照差异很大</td><td>暗区和亮区分别是否保留细节</td><td>CLAHE；注意局部噪声和块状感</td></tr></table>
-<p class="callout"><strong>关键提醒：</strong>直方图只统计“有多少像素处于某个灰度”，不记录它们在图像中的位置。判断局部光照问题，必须把直方图和原图一起看。</p></section>
-<section><h2>3. 白话直觉与正式原理</h2><p>灰度化像是把彩色照片换成一张黑白照片，每个像素只保留一个亮度近似值。对 OpenCV 常见 BGR 输入，灰度值可近似理解为 Y = 0.114B + 0.587G + 0.299R。</p><p>直方图 h(k) 统计灰度值为 k 的像素数量。它告诉我们“像素都挤在哪些亮度档位”，但本身不会改变图像。</p><h3>线性拉伸的具体计算</h3><p>I' = (I-a) × 255 / (b-a)。例如 a=40、b=90，输入 I=65 时，输出约为 128。实现时还要把结果限制在 [0,255]，并处理 b≤a 的情况。</p><h3>全局均衡化与 CLAHE</h3><p>全局直方图均衡化根据累计分布重新分配灰度值，目标是改善整体对比度，不保证结果一定更自然。CLAHE 把图像分成局部区域做均衡，并限制对比度增强幅度，适合比较明显的局部光照差异。</p></section>
-<section><h2>4. 动手实验：像素范围改变后，直方图发生了什么？</h2>
-<p>下面的合成灰度图把大部分像素集中在较窄的亮度区间。选择处理方式，或拖动线性拉伸的上下界，观察图像和直方图如何同步变化。直方图只统计像素数量；处理方法才会改变像素值。</p>
-<div class="lab-controls">
-<label for="contrastMode">处理方式 <select id="contrastMode"><option value="original">不处理</option><option value="linear" selected>线性对比度拉伸</option><option value="equalize">全局直方图均衡化</option></select></label>
-<label for="contrastA">输入下界 a <input id="contrastA" type="range" min="10" max="75" value="40"><output id="contrastAValue">40</output></label>
-<label for="contrastB">输入上界 b <input id="contrastB" type="range" min="65" max="150" value="90"><output id="contrastBValue">90</output></label>
-<button id="contrastReset" type="button">重置</button>
-</div>
-<div class="lab-grid">
-<figure><figcaption>输入灰度图（256 × 72）</figcaption><canvas id="intensityInput" width="512" height="144"></canvas></figure>
-<figure><figcaption>处理后图像</figcaption><canvas id="intensityOutput" width="512" height="144"></canvas></figure>
-<figure><figcaption>输入直方图（横轴 0–255，纵轴像素数量）</figcaption><canvas id="histInput" width="512" height="180"></canvas></figure>
-<figure><figcaption>输出直方图</figcaption><canvas id="histOutput" width="512" height="180"></canvas></figure>
-</div>
-<p id="intensityStatus" class="lab-status" aria-live="polite">正在生成直方图实验。</p>
-<p class="note">这是可重复生成的教学图像，不是实拍数据。线性拉伸会把 [a,b] 映射到 [0,255]，区间外的值分别截到 0 和 255；均衡化依据累计直方图重新映射灰度。</p></section>
-<section><h2>5. C++ / OpenCV 实践</h2><pre>#include &lt;opencv2/opencv.hpp&gt;
 
-int main() {
-    cv::Mat src = cv::imread("input.jpg");
-    if (src.empty()) return 1;
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/room/00-original.jpg" data-tag="① 输入" data-label="原始彩色照片" data-see="看窗户与左下家具：同一张图里同时存在很亮和很暗的区域。" data-what="相机记录的亮度范围有限，暗部像素集中在低灰度。" data-why="先观察问题，不要先选算法。" data-risk="只看平均亮度，会误以为整幅图只是“有点暗”。" data-anno="{&quot;x&quot;: 2, &quot;y&quot;: 42, &quot;w&quot;: 55, &quot;h&quot;: 52, &quot;label&quot;: &quot;暗部目标&quot;}"><img src="assets/img/tasks/room/00-original.jpg" alt="" loading="lazy"><span><b>原始彩色照片</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/room/01-gray.jpg" data-tag="② 灰度" data-label="转成灰度图" data-see="颜色消失，只剩下明暗。" data-what="B、G、R 按 0.114 / 0.587 / 0.299 合成一个亮度值。" data-why="直方图和多数增强方法针对单通道亮度。" data-risk="颜色差异消失；后续若靠颜色区分目标，不能先转灰度。" data-anno="{&quot;x&quot;: 5, &quot;y&quot;: 45, &quot;w&quot;: 48, &quot;h&quot;: 45, &quot;label&quot;: &quot;暗部细节&quot;}"><img src="assets/img/tasks/room/01-gray.jpg" alt="" loading="lazy"><span><b>转成灰度图</b><small>② 灰度</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/room/02-histogram.jpg" data-tag="③ 诊断" data-label="直方图：像素挤在低灰度" data-see="左侧直方图：像素在 0–80 堆积；高光端有少量像素顶到 255。" data-what="暗部像素数量多，但并非全部压成 0；高光已有轻微剪裁。" data-why="直方图告诉你该拉伸还是局部增强。" data-risk="直方图不记录位置：不知道暗的是左下还是右上。" data-anno="{&quot;x&quot;: 62, &quot;y&quot;: 8, &quot;w&quot;: 36, &quot;h&quot;: 76, &quot;label&quot;: &quot;灰度直方图&quot;}"><img src="assets/img/tasks/room/02-histogram.jpg" alt="" loading="lazy"><span><b>直方图：像素挤在低灰度</b><small>③ 诊断</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/room/03-stretch.jpg" data-tag="④ 全局拉伸" data-label="线性拉伸：整体变亮" data-see="暗部变亮了，但窗户更亮、噪点也更明显。" data-what="把 [p2, p98] 映射到 [0, 255]，整幅图共用一条映射。" data-why="全局亮度范围偏窄时，最快看到改善。" data-risk="局部阴影仍偏暗，高光可能进一步剪裁；噪声被一起放大。" data-anno="{&quot;x&quot;: 4, &quot;y&quot;: 44, &quot;w&quot;: 48, &quot;h&quot;: 46, &quot;label&quot;: &quot;暗部改善但有限&quot;}"><img src="assets/img/tasks/room/03-stretch.jpg" alt="" loading="lazy"><span><b>线性拉伸：整体变亮</b><small>④ 全局拉伸</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/room/04-equalize.jpg" data-tag="⑤ 全局均衡" data-label="直方图均衡：对比度更强" data-see="整幅图对比度被拉满，暗部出现，但窗边发灰、噪声更显眼。" data-what="按累计分布重新分配灰度，让直方图更均匀。" data-why="想快速看全局对比度上限时，可作对照。" data-risk="不区分局部光照，可能过增强噪声、层次不自然。" data-anno="{&quot;x&quot;: 2, &quot;y&quot;: 30, &quot;w&quot;: 60, &quot;h&quot;: 60, &quot;label&quot;: &quot;过增强与噪声&quot;}"><img src="assets/img/tasks/room/04-equalize.jpg" alt="" loading="lazy"><span><b>直方图均衡：对比度更强</b><small>⑤ 全局均衡</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="5" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/room/05-clahe.jpg" data-tag="⑥ 局部增强" data-label="CLAHE：分块局部均衡" data-see="左下家具和地板细节出现，窗户仍保留层次。" data-what="把图分成 8×8 小块分别均衡，并限制对比度增强幅度（clipLimit=2.5）。" data-why="不同区域光照差异大时，局部映射比全局映射更合适。" data-risk="块太小/增强太强会块状化并放大暗部噪声；过曝区域仍无法恢复。" data-anno="{&quot;x&quot;: 2, &quot;y&quot;: 42, &quot;w&quot;: 55, &quot;h&quot;: 52, &quot;label&quot;: &quot;暗部细节恢复&quot;}"><img src="assets/img/tasks/room/05-clahe.jpg" alt="" loading="lazy"><span><b>CLAHE：分块局部均衡</b><small>⑥ 局部增强</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/room/00-original.jpg" alt="原始彩色照片">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/room/00-original.jpg" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 6</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat src = cv::imread(&quot;room.jpg&quot;);</span>
+<span class="p2-code-line" data-step="all">    if (src.empty()) return 1;</span>
+<span class="p2-code-line" data-step="1">    cv::Mat gray, stretched, equalized, claheOut;</span>
+<span class="p2-code-line" data-step="1">    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);</span>
+<span class="p2-code-line" data-step="2">    // 直方图：统计 256 档，hist 为 CV_32F</span>
+<span class="p2-code-line" data-step="2">    int ch[] = {0}, sz[] = {256}; float rng[] = {0, 256}; const float* ranges[] = {rng};</span>
+<span class="p2-code-line" data-step="2">    cv::Mat hist; cv::calcHist(&amp;gray, 1, ch, cv::Mat(), hist, 1, sz, ranges);</span>
+<span class="p2-code-line" data-step="3">    // 线性拉伸：把 [a, b] 映射到 [0, 255]</span>
+<span class="p2-code-line" data-step="3">    double a = 20.0, b = 180.0;</span>
+<span class="p2-code-line" data-step="3">    gray.convertTo(stretched, CV_8U, 255.0 / (b - a), -a * 255.0 / (b - a));</span>
+<span class="p2-code-line" data-step="4">    cv::equalizeHist(gray, equalized);</span>
+<span class="p2-code-line" data-step="5">    cv::Ptr&lt;cv::CLAHE&gt; clahe = cv::createCLAHE(2.5, cv::Size(8, 8));</span>
+<span class="p2-code-line" data-step="5">    clahe-&gt;apply(gray, claheOut);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;gray.png&quot;, gray); cv::imwrite(&quot;stretched.png&quot;, stretched);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;equalized.png&quot;, equalized); cv::imwrite(&quot;clahe.png&quot;, claheOut);</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
 
-    cv::Mat gray, equalized, stretched, claheResult;
-    cv::cvtColor(src, gray, cv::COLOR_BGR2GRAY);
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>同样想让人看清暗部，三种方法怎么选？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/room/03-stretch.jpg" data-title="线性拉伸" data-alt="线性拉伸 结果" data-verdict="整体亮度范围窄、想快速改善：参数少、可预测；但照顾不到局部阴影，高光可能继续剪裁。"><img src="assets/img/tasks/room/03-stretch.jpg" alt="线性拉伸 输出" loading="lazy"><span><b>线性拉伸<span class="p2-badge">先试</span></b><small>整体亮度范围窄、想快速改善：参数少、可预测；但照顾不到局部阴影，高光可能继续剪裁。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/room/04-equalize.jpg" data-title="全局均衡" data-alt="全局均衡 结果" data-verdict="整幅图对比度同时拉满：暗部会亮，但噪声和窗边也可能过增强，通常不如 CLAHE 可控。"><img src="assets/img/tasks/room/04-equalize.jpg" alt="全局均衡 输出" loading="lazy"><span><b>全局均衡<span class="p2-badge">对照</span></b><small>整幅图对比度同时拉满：暗部会亮，但噪声和窗边也可能过增强，通常不如 CLAHE 可控。</small></span></button>
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/room/05-clahe.jpg" data-title="CLAHE" data-alt="CLAHE 结果" data-verdict="局部光照差异大时的首选：分块均衡 + 限制增强幅度；代价是可能放大局部噪声、产生块状感。"><img src="assets/img/tasks/room/05-clahe.jpg" alt="CLAHE 输出" loading="lazy"><span><b>CLAHE<span class="p2-badge">局部首选</span></b><small>局部光照差异大时的首选：分块均衡 + 限制增强幅度；代价是可能放大局部噪声、产生块状感。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/room/03-stretch.jpg" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
 
-    // 统计 256 个灰度档位的像素数量；hist 为 CV_32F
-    const int channels[] = {0};
-    const int histSize[] = {256};
-    const float range[] = {0.0f, 256.0f};
-    const float* ranges[] = {range};
-    cv::Mat hist;
-    cv::calcHist(&amp;gray, 1, channels, cv::Mat(),
-                 hist, 1, histSize, ranges, true, false);
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：拖动上下界，看直方图与图像如何同步变化</h2></div><p>下方用同一张灰度图的低分辨率副本做实时映射：横轴是输入灰度，纵轴是像素数量。改变 a、b 只改变映射，不会凭空恢复已经剪裁的像素。</p></div>
+  
+<div class="p2-lab-grid" data-lab="hist">
+  <div class="p2-lab-canvas"><canvas id="labHistImage" width="480" height="250"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labHistLow">输入下界 a <output id="labHistLowOut">8</output></label><input id="labHistLow" type="range" min="0" max="120" value="8"></div>
+    <div class="p2-field"><label for="labHistHigh">输入上界 b <output id="labHistHighOut">160</output></label><input id="labHistHigh" type="range" min="100" max="255" value="160"></div>
+    <div class="p2-lab-status" id="labHistStatus">正在加载图像…</div>
+    <p class="p2-lab-note">这是教学用线性映射实现；OpenCV 中用 <code>convertTo()</code> 或 <code>LUT()</code>，8-bit 结果会饱和截断。</p>
+  </div>
+</div>
+</section>
 
-    // 线性拉伸：把 [low, high] 映射到 [0,255]
-    const double low = 40.0, high = 90.0;
-    if (high &gt; low) {
-        const double alpha = 255.0 / (high - low);
-        const double beta = -low * alpha;
-        gray.convertTo(stretched, CV_8U, alpha, beta);
-    }
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>过曝剪裁不可恢复</h3><p>高光已经变成 255 的像素，任何拉伸/均衡都不能变回细节；欠曝压成 0 同理。先看直方图两端是否堆积。</p></div>
+<div class="p2-mini"><h3>增强会放大噪声</h3><p>暗部提亮前先看噪点；如果主要问题是颗粒噪声，先评估 02 的滤波，再决定是否增强。</p></div>
+<div class="p2-mini"><h3>CLAHE 不是万能</h3><p>clipLimit 太大或 tile 太小会块状化；参数要结合目标尺度和噪声水平调整。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>手机拍合同一半在阴影里：先看直方图是否双峰重叠，再比较 CLAHE 与 04 的自适应阈值。</p>
+</section>
 
-    // 全局直方图均衡化；输入必须是 8-bit 单通道图像
-    cv::equalizeHist(gray, equalized);
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>原图</span><i>→</i><span>灰度化</span><i>→</i><span>直方图诊断</span><i>→</i><span>线性拉伸</span><i>→</i><span>全局均衡</span><i>→</i><span>CLAHE</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>夜间道路：路灯附近很亮、远处很暗，想看清远处行人的局部细节。应该优先比较全局均衡还是 CLAHE？</p>
+    <details><summary>查看参考思路</summary><p>优先比较 CLAHE：不同区域光照差异明显，全局均衡对整幅图用同一映射，远处暗区未必改善；但 CLAHE 也可能放大暗部噪声，要同时检查行人区域与背景副作用。若远处像素已经压成 0，则任何增强都无法恢复。</p></details>
+  </div>
+</section>
 
-    // CLAHE：局部均衡并限制对比度增强幅度
-    cv::Ptr&lt;cv::CLAHE&gt; clahe =
-        cv::createCLAHE(2.0, cv::Size(8, 8));
-    clahe-&gt;apply(gray, claheResult);
+<section class="p2-section courseware-links" id="courseware">
 
-    cv::imwrite("gray.png", gray);
-    cv::imwrite("stretched.png", stretched);
-    cv::imwrite("equalized.png", equalized);
-    cv::imwrite("clahe.png", claheResult);
-    return 0;
-}</pre><p>输入是 8-bit BGR 彩色图；灰度化后得到单通道 8-bit 图像。<code>calcHist()</code> 输出 256 档统计结果，不会修改原图；<code>convertTo()</code> 按线性系数缩放并对 8-bit 结果饱和截断；<code>equalizeHist()</code> 做全局均衡；<code>createCLAHE()</code> 创建局部自适应均衡器。把四种输出并排比较，确认增强是否改善了目标细节，而不是只让画面更“鲜艳”。</p></section>
-<section><h2>6. 常见误区与失败边界</h2><p>灰度化会丢失颜色差异：红色物体和绿色背景可能变成相近灰度。全局均衡化只看整幅图，无法同时照顾强烈不同的局部光照，还可能放大噪声。增强不会恢复过曝剪裁或欠曝淹没的信息。</p><p>工程验证时，至少准备正常曝光、整体偏暗、局部阴影、过曝四类图片。记录每种方法的输入、参数和输出，观察目标细节是否更容易识别，而不只是画面是否更“鲜艳”。</p></section>
-<section><h2>7. 理解检查</h2><p><strong>问题：</strong>夜间道路图像中路灯附近很亮、远处很暗。你想增强远处行人的局部细节，应该优先比较全局均衡化还是 CLAHE？为什么？</p><p><strong>参考思路：</strong>先看局部亮度分布。若整幅图的亮度范围都窄，可比较全局方法；若不同区域光照差异明显，CLAHE 更值得尝试。但它也可能增强暗部噪声，必须观察行人区域和背景的副作用。</p></section>
-<section id="courseware" class="courseware-links">
 <h2>配套课件（dip19）</h2>
 <p>本页讲灰度化、直方图与对比度增强，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -131,177 +149,11 @@ int main() {
 </ul>
 <p class="cw-note">课件提供公式推导与更多例子；本页的交互实验用于观察参数变化对直方图和图像的影响。</p>
 </section>
-</main><script>
-(function(){
-  function drawRealPhotoHist(canvas, bins, total) {
-    var ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height, max=1;
-    for(var i=0;i<256;i++) if(bins[i]>max) max=bins[i];
-    ctx.clearRect(0,0,w,h); ctx.strokeStyle='#67d5d0'; ctx.lineWidth=1;
-    for(var x=0;x<256;x++) {
-      var bh=(bins[x]/max)*(h-25);
-      ctx.beginPath(); ctx.moveTo(x*2,h-18); ctx.lineTo(x*2,h-18-bh); ctx.stroke();
-    }
-    ctx.fillStyle='#a5b5ca'; ctx.font='12px sans-serif';
-    ctx.fillText('0',2,h-3); ctx.fillText('128',250,h-3); ctx.fillText('255',w-30,h-3);
-  }
-  function calculateRealPhotoHist(img, canvas) {
-    var crop=canvas.getAttribute('data-crop'), sw=img.naturalWidth, sh=img.naturalHeight;
-    if(!sw||!sh) throw new Error('图片没有成功加载');
-    var sx=0, sy=0, cw=sw, ch=sh;
-    if(crop==='top'){ch=Math.floor(sh/3);}
-    else if(crop==='middle'){ch=Math.floor(sh/3);sy=Math.floor(sh/3);}
-    else if(crop==='bottom'){ch=Math.floor(sh/3);sy=Math.floor(sh*2/3);}
-    var tmp=document.createElement('canvas'); tmp.width=256; tmp.height=144;
-    var tctx=tmp.getContext('2d',{willReadFrequently:true});
-    tctx.drawImage(img,sx,sy,cw,ch,0,0,tmp.width,tmp.height);
-    var pixels=tctx.getImageData(0,0,tmp.width,tmp.height).data, bins=new Uint32Array(256), total=tmp.width*tmp.height;
-    for(var i=0;i<pixels.length;i+=4) {
-      var gray=Math.max(0,Math.min(255,Math.round(.114*pixels[i+2]+.587*pixels[i+1]+.299*pixels[i])));
-      bins[gray]++;
-    }
-    drawRealPhotoHist(canvas,bins,total);
-    var status=canvas.parentNode.querySelector('.photo-hist-status');
-    if(status) status.textContent='已按该照片'+(crop==='full'?'全图': '对应曝光区域')+'的实际像素计算（'+total.toLocaleString()+' 个采样像素）；灰度按 OpenCV BGR2GRAY 近似权重计算。';
-  }
-  function setupRealPhotoHistograms(){
-    var canvases=document.querySelectorAll('.real-photo-hist');
-    canvases.forEach(function(canvas){
-      var img=canvas.closest('figure').querySelector('img');
-      function run(){try{calculateRealPhotoHist(img,canvas);}catch(e){var s=canvas.parentNode.querySelector('.photo-hist-status');if(s)s.textContent='暂时无法读取原图像素（可能是图片跨域限制）：'+e.message+'。此处不会用示意数据冒充实拍直方图。';}}
-      if(img.complete&&img.naturalWidth) run();
-      else {img.addEventListener('load',run,{once:true});img.addEventListener('error',function(){var s=canvas.parentNode.querySelector('.photo-hist-status');if(s)s.textContent='原图加载失败，无法计算真实直方图。';},{once:true});}
-    });
-  }
-  setupRealPhotoHistograms();
-  var W=256,H=72,source=new Uint8Array(W*H);
-  var input=document.getElementById('intensityInput'),output=document.getElementById('intensityOutput');
-  var histIn=document.getElementById('histInput'),histOut=document.getElementById('histOutput');
-  function makeSource(){
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var v=42+((x*7+y*11+x*y*3)%48);
-      if(x>28&&x<92&&y>16&&y<56)v= Math.min(96,v+22);
-      if((x-176)*(x-176)+(y-35)*(y-35)<260)v=35+((x+y)%18);
-      if(y>62)v=88;
-      source[y*W+x]=v;
-    }
-  }
-  function drawImage(canvas,arr){
-    var ctx=canvas.getContext('2d'),im=ctx.createImageData(W,H);
-    for(var i=0;i<arr.length;i++){var p=i*4,v=arr[i];im.data[p]=v;im.data[p+1]=v;im.data[p+2]=v;im.data[p+3]=255;}
-    var tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;tmp.getContext('2d').putImageData(im,0,0);
-    ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(tmp,0,0,canvas.width,canvas.height);
-  }
-  function histogram(arr){
-    var h=new Uint32Array(256);for(var i=0;i<arr.length;i++)h[arr[i]]++;
-    return h;
-  }
-  function drawHist(canvas,hist){
-    var ctx=canvas.getContext('2d'),w=canvas.width,hh=canvas.height,max=1;
-    for(var i=0;i<256;i++)if(hist[i]>max)max=hist[i];
-    ctx.clearRect(0,0,w,hh);ctx.strokeStyle='#67d5d0';ctx.lineWidth=1;
-    for(var x=0;x<256;x++){var bar=Math.round(hist[x]/max*(hh-22));ctx.beginPath();ctx.moveTo(x*2,hh-16);ctx.lineTo(x*2,hh-16-bar);ctx.stroke();}
-    ctx.fillStyle='#a5b5ca';ctx.font='11px sans-serif';ctx.fillText('0',2,hh-2);ctx.fillText('128',250,hh-2);ctx.fillText('255',w-28,hh-2);
-  }
-  function render(){
-    var mode=document.getElementById('contrastMode').value,a=Number(document.getElementById('contrastA').value),b=Number(document.getElementById('contrastB').value);
-    document.getElementById('contrastAValue').textContent=a;document.getElementById('contrastBValue').textContent=b;
-    var out=new Uint8Array(source.length),map=new Uint8Array(256);
-    if(mode==='equalize'){
-      var h=histogram(source),cdf=new Uint32Array(256),sum=0,first=0;
-      for(var i=0;i<256;i++){sum+=h[i];cdf[i]=sum;if(!first&&sum)first=sum;}
-      var denom=source.length-first;
-      for(var j=0;j<256;j++)map[j]=denom>0?Math.max(0,Math.min(255,Math.round((cdf[j]-first)*255/denom))):j;
-    }else if(mode==='linear'&&b>a){
-      for(var k=0;k<256;k++)map[k]=Math.max(0,Math.min(255,Math.round((k-a)*255/(b-a))));
-    }else{for(var z=0;z<256;z++)map[z]=z;}
-    for(var n=0;n<source.length;n++)out[n]=map[source[n]];
-    drawImage(input,source);drawImage(output,out);drawHist(histIn,histogram(source));drawHist(histOut,histogram(out));
-    var changed=0;for(var q=0;q<out.length;q++)if(out[q]!==source[q])changed++;
-    var msg=mode==='linear'?(b<=a?'上下界必须满足 b > a。':'线性拉伸：['+a+','+b+'] 映射到 [0,255]，区间外截断。'):mode==='equalize'?'全局均衡化：依据累计直方图映射灰度，可能同时增强噪声。':'原始图像：没有改变像素值。';
-    document.getElementById('intensityStatus').textContent=msg+' 本次改变 '+changed+' / '+source.length+' 个像素。';
-  }
-  // 第二部分：场景选择可视化。所有直方图均由对应画布的像素数据计算。
-  function paintPixels(canvas, data, w, h){
-    var ctx=canvas.getContext('2d'),im=ctx.createImageData(w,h);
-    for(var i=0;i<w*h;i++){var p=i*4;im.data[p]=data[i*3];im.data[p+1]=data[i*3+1];im.data[p+2]=data[i*3+2];im.data[p+3]=255;}
-    ctx.putImageData(im,0,0);
-  }
-  function grayOf(rgb){var g=new Uint8Array(rgb.length/3);for(var i=0;i<g.length;i++)g[i]=Math.max(0,Math.min(255,Math.round(.114*rgb[i*3]+.587*rgb[i*3+1]+.299*rgb[i*3+2])));return g;}
-  function grayPixels(g){var rgb=new Uint8Array(g.length*3);for(var i=0;i<g.length;i++)rgb[i*3]=rgb[i*3+1]=rgb[i*3+2]=g[i];return rgb;}
-  function drawGray(canvas,g,w,h){paintPixels(canvas,grayPixels(g),w,h);}
-  function drawHistogram(canvas,g){
-    var ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,bins=new Uint32Array(256),max=1;
-    for(var i=0;i<g.length;i++){bins[g[i]]++;if(bins[g[i]]>max)max=bins[g[i]];}
-    ctx.clearRect(0,0,w,h);ctx.strokeStyle='#67d5d0';ctx.lineWidth=1;
-    for(var x=0;x<256;x++){var bh=(bins[x]/max)*(h-24);ctx.beginPath();ctx.moveTo(x*2,h-18);ctx.lineTo(x*2,h-18-bh);ctx.stroke();}
-    ctx.fillStyle='#a5b5ca';ctx.font='12px sans-serif';ctx.fillText('0',2,h-3);ctx.fillText('128',250,h-3);ctx.fillText('255',w-30,h-3);
-  }
-  function makeScene(kind){
-    var w=256,h=144,rgb=new Uint8Array(w*h*3);
-    for(var y=0;y<h;y++)for(var x=0;x<w;x++){
-      var i=(y*w+x)*3,base=kind==='local'?105:kind==='under'?48:kind==='narrow'?104:120;
-      var texture=18*Math.sin(x*.075)+13*Math.cos(y*.11)+9*Math.sin((x+y)*.045);
-      var light=kind==='local'?(1.12-.72*x/(w-1)):kind==='under'?.52:1;
-      var v=base+texture;
-      if(x>35&&x<115&&y>32&&y<120)v+=22;
-      if((x-176)*(x-176)+(y-75)*(y-75)<650)v+=25;
-      if(kind==='narrow')v=104+texture*.42;
-      if(kind==='under')v*=light;
-      if(kind==='local')v*=light;
-      v=Math.max(0,Math.min(255,Math.round(v)));
-      rgb[i]=rgb[i+1]=rgb[i+2]=v;
-    }
-    return rgb;
-  }
-  function stretch(g,lo,hi){var out=new Uint8Array(g.length);for(var i=0;i<g.length;i++)out[i]=Math.max(0,Math.min(255,Math.round((g[i]-lo)*255/(hi-lo))));return out;}
-  function equalize(g){var hist=new Uint32Array(256),cdf=new Uint32Array(256),out=new Uint8Array(g.length),sum=0,first=0;for(var i=0;i<g.length;i++)hist[g[i]]++;for(var j=0;j<256;j++){sum+=hist[j];cdf[j]=sum;if(!first&&sum)first=sum;}var den=g.length-first;if(!den)return g.slice();var map=new Uint8Array(256);for(var k=0;k<256;k++)map[k]=Math.max(0,Math.min(255,Math.round((cdf[k]-first)*255/den)));for(var n=0;n<g.length;n++)out[n]=map[g[n]];return out;}
-  function claheDemo(g,w,h){
-    // 教学用简化 CLAHE：分块直方图裁剪 + CDF 映射；此处不复刻 OpenCV 的插值细节。
-    var cols=8,rows=6,tw=w/cols,th=h/rows,maps=[];
-    for(var ty=0;ty<rows;ty++)for(var tx=0;tx<cols;tx++){
-      var hist=new Float64Array(256),count=0;
-      for(var y=Math.floor(ty*th);y<Math.floor((ty+1)*th);y++)for(var x=Math.floor(tx*tw);x<Math.floor((tx+1)*tw);x++){hist[g[y*w+x]]++;count++;}
-      var limit=Math.max(1,Math.floor(2*count/256)),excess=0;
-      for(var b=0;b<256;b++)if(hist[b]>limit){excess+=hist[b]-limit;hist[b]=limit;}
-      var each=Math.floor(excess/256),remain=excess-each*256;for(var q=0;q<256;q++)hist[q]+=each+(q<remain?1:0);
-      var total=0,map=new Uint8Array(256);for(var z=0;z<256;z++){total+=hist[z];map[z]=Math.round(total*255/count);}maps.push(map);
-    }
-    var out=new Uint8Array(g.length);
-    for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){
-      var cx=Math.min(cols-1,Math.floor(xx/tw)),cy=Math.min(rows-1,Math.floor(yy/th));
-      out[yy*w+xx]=maps[cy*cols+cx][g[yy*w+xx]];
-    }
-    return out;
-  }
-  function renderScenario(){
-    var mode=document.getElementById('scenarioMode').value;
-    ['Color','Narrow','Under','Local'].forEach(function(n){document.getElementById('scenario'+n).hidden=mode!==n.toLowerCase();});
-    document.getElementById('stretchControl').hidden=mode!=='narrow';
-    var hint=document.getElementById('scenarioHint');
-    if(mode==='color'){
-      var w=256,h=144,rgb=new Uint8Array(w*h*3);
-      for(var y=0;y<h;y++)for(var x=0;x<w;x++){var p=(y*w+x)*3;rgb[p]=210;rgb[p+1]=210;rgb[p+2]=210;if(x>28&&x<118&&y>28&&y<116){rgb[p]=190;rgb[p+1]=45;rgb[p+2]=45;}if(x>138&&x<228&&y>28&&y<116){rgb[p]=35;rgb[p+1]=150;rgb[p+2]=35;}}
-      paintPixels(document.getElementById('colorOriginal'),rgb,w,h);drawGray(document.getElementById('colorGray'),grayOf(rgb),w,h);
-      hint.textContent='灰度化把每个像素的 B、G、R 合成为一个强度值。颜色差异可能消失，因此先确认后续任务是否真的只需要明暗结构。';
-    }else if(mode==='narrow'||mode==='under'){
-      var raw=grayOf(makeScene(mode)),out=mode==='narrow'?stretch(raw,Number(document.getElementById('stretchAmount').value)===1?75: Number(document.getElementById('stretchAmount').value)===2?82:90,Number(document.getElementById('stretchAmount').value)===1?135:Number(document.getElementById('stretchAmount').value)===2?126:118):stretch(raw,20,95);
-      var preId=mode==='narrow'?'narrowBefore':'underBefore',postId=mode==='narrow'?'narrowAfter':'underAfter';
-      drawGray(document.getElementById(preId),raw,256,144);drawGray(document.getElementById(postId),out,256,144);
-      drawHistogram(document.getElementById(mode==='narrow'?'narrowHistBefore':'underHistBefore'),raw);drawHistogram(document.getElementById(mode==='narrow'?'narrowHistAfter':'underHistAfter'),out);
-      document.getElementById('stretchValue').textContent=document.getElementById('stretchAmount').value;
-      hint.textContent=mode==='narrow'?'图像与直方图使用同一组像素：处理前灰度集中，拉伸后占据更宽范围。拖动强度观察细节与剪裁的变化。':'拉亮能让部分暗部更容易观察，但直方图左端已经堆积的像素不会自动恢复成真实细节。';
-    }else{
-      var local=grayOf(makeScene('local')),glob=equalize(local),loc=claheDemo(local,256,144);
-      drawGray(document.getElementById('localBefore'),local,256,144);drawGray(document.getElementById('localGlobal'),glob,256,144);drawGray(document.getElementById('localClahe'),loc,256,144);drawHistogram(document.getElementById('localHist'),local);
-      hint.textContent='全局均衡对整幅图使用同一映射；局部均衡根据邻近区域建立映射。此处 CLAHE 是帮助理解的简化分块演示，实际 OpenCV 结果还受 tileGridSize、clipLimit 等参数影响。';
-    }
-  }
-  document.getElementById('scenarioMode').addEventListener('change',renderScenario);
-  document.getElementById('stretchAmount').addEventListener('input',renderScenario);
-  renderScenario();
-  makeSource();
-  ['contrastMode','contrastA','contrastB'].forEach(function(id){document.getElementById(id).addEventListener('input',render);});
-  document.getElementById('contrastReset').addEventListener('click',function(){document.getElementById('contrastMode').value='linear';document.getElementById('contrastA').value=40;document.getElementById('contrastB').value=90;render();});
-  render();
-})();
-</script></body></html>
+</main>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

@@ -1,123 +1,140 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1220">
-<title>腐蚀、膨胀、开运算与闭运算 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}.wrap{width:min(980px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}
-.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
-.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
-.labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
-@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}}
-.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
+<title>零件掩膜太脏：开运算去噪点，闭运算补孔洞 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：清理二值掩膜，让后续连通域计数稳定；去噪点、填小孔、接窄缝，同时保留细线、不把相邻对象粘在一起。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">05 · MORPHOLOGICAL IMAGE PROCESSING</div><h1>腐蚀、膨胀、开运算与闭运算</h1><p>一张二值图已经把零件从背景中分出来了，但结果仍不够干净：表面有孤立小白点，字符笔画断了一小截，两个本应分开的零件被一根细线粘住。此时继续调阈值未必有用——问题已经从“像素属于谁”变成了“前景区域的形状是否合理”。本节学习用形态学操作处理这些局部形状问题。</p></header>
-<main class="wrap">
-<section><h2>1. 先判断：你遇到的是哪一种形状问题？</h2>
-<p>形态学（Morphology）操作通常作用于二值图像中的前景区域，也可以作用于灰度图。它关注目标区域的几何形状，而不是理解目标是什么东西。</p>
-<table><tr><th>图像现象 / 目标</th><th>优先尝试</th><th>为什么</th><th>主要风险</th></tr>
-<tr><td>前景边缘有零散小白点、细小突起</td><td>开运算</td><td>先腐蚀去掉小的前景结构，再膨胀恢复较大主体</td><td>细笔画、小零件也可能一起消失</td></tr>
-<tr><td>前景内部有小黑孔、细小缺口</td><td>闭运算</td><td>先膨胀填补小间隙，再腐蚀尽量恢复主体外形</td><td>相邻对象之间的小间隔可能被填平，造成粘连</td></tr>
-<tr><td>希望前景整体变细、去掉细小连接</td><td>腐蚀</td><td>要求结构元素覆盖的邻域满足前景条件，边缘向内收缩</td><td>目标变小、细结构断裂甚至消失</td></tr>
-<tr><td>希望前景整体变粗、连接邻近区域</td><td>膨胀</td><td>邻域内有前景就能让当前位置成为前景</td><td>间隙被填、相邻对象可能连在一起</td></tr>
-<tr><td>目标尺寸差异很大，或需要保留精确边界</td><td>先评估其他方法</td><td>固定结构元素不理解对象语义，也不知道哪些细节重要</td><td>考虑连通域筛选、距离变换、分水岭或专用分割</td></tr></table>
-<p class="callout"><strong>选择主线：</strong>腐蚀让白色前景收缩，膨胀让白色前景扩张；开运算偏向清除小前景噪点，闭运算偏向填补小背景孔洞/缝隙。先说清楚你想消除的是白色小物，还是黑色小洞，再选操作。</p></section>
-<section><h2>2. ELI5：拿一个小模具在图像上逐格检查</h2>
-<p>把白色前景想成一块饼干面团，把一个小小的方形模具（结构元素，Structuring Element）放到图像的每个位置。</p>
-<p><strong>腐蚀：</strong>只有模具覆盖到的每个位置都落在白色面团里，模具中心才保留为白色。边缘处放不下完整模具，所以白色区域缩小。</p>
-<p><strong>膨胀：</strong>只要模具覆盖范围内有白色面团，模具中心就变成白色。白色区域因此向外扩张。</p>
-<p><strong>类比的边界：</strong>程序并没有真的移动一块饼干模具，也不会识别“物体”。它只是根据结构元素覆盖的邻域，执行逻辑 AND（腐蚀）或 OR（膨胀）式的局部判断。灰度形态学则对应局部最小值/最大值，而不只是黑白逻辑。</p></section>
-<section><h2>3. 动手实验：看同一张二值图如何被改变</h2>
-<p>示意图包含一个主体、一个小孔、一个细小白点、一段细连接和两个相邻区域。白色是前景，黑色是背景。改变操作、结构元素形状和尺寸，观察哪些结构消失、变粗或连在一起。</p>
-<div class="controls">
-<label for="morphOp">操作 <select id="morphOp"><option value="none">原图（不处理）</option><option value="erode">腐蚀 Erode</option><option value="dilate">膨胀 Dilate</option><option value="open">开运算 Open</option><option value="close">闭运算 Close</option></select></label>
-<label for="kernelShape">结构元素 <select id="kernelShape"><option value="rect">矩形 Rect</option><option value="cross">十字 Cross</option><option value="ellipse">椭圆 Ellipse</option></select></label>
-<label for="kernelSize">尺寸 <input id="kernelSize" type="range" min="3" max="13" step="2" value="5"><output id="kernelOut">5 × 5</output></label>
-<label for="iterations">迭代次数 <input id="iterations" type="range" min="1" max="3" value="1"><output id="iterationsOut">1</output></label>
-<button id="morphReset" type="button">重置参数</button></div>
-<div class="labgrid"><figure><figcaption>输入二值图：白色前景、黑色背景</figcaption><canvas id="morphInput" width="360" height="240"></canvas></figure><figure><figcaption>形态学处理结果</figcaption><canvas id="morphOutput" width="360" height="240"></canvas></figure></div>
-<p id="morphStatus" class="result" aria-live="polite">当前：原图。</p>
-<p class="note">这是用于观察结构变化的浏览器教学实现，使用离散结构元素逐像素执行局部最小/最大判断。边界采用图像外部视为背景的简化规则；OpenCV 的边界默认值和具体实现细节可能与该演示在边缘像素处不同。</p></section>
-<section><h2>4. 正式原理：结构元素决定“怎样算邻居”</h2>
-<h3>4.1 结构元素（Kernel / Structuring Element）</h3>
-<p>结构元素是一个小矩阵，描述当前位置周围哪些偏移量参与运算。尺寸为 3×3 的矩形结构元素包含 9 个位置；十字形只包含中心行和中心列；椭圆形近似圆形邻域。默认锚点（anchor）位于结构元素中心。</p>
-<p>尺寸不只是一个参数，它定义了算法观察局部形状的尺度。一个 3×3 的结构元素处理的是很小的细节；11×11 会对更大的区域产生影响。结构元素应与噪点、孔洞、间隙和目标笔画的实际尺寸相匹配。</p>
-<h3>4.2 腐蚀：白色前景的局部“全都要满足”</h3>
-<p>对二值图像 A 和结构元素 B，腐蚀可直观理解为：把 B 放在位置 x，只有 B 覆盖到的所有有效位置都属于 A，输出位置 x 才属于腐蚀结果。对 0/255 二值图，白色区域向内收缩，狭窄连接可能断开，小白点可能消失。</p>
-<p>数值例子：某个 3×3 邻域为 [[255,255,0],[255,255,255],[255,255,255]]。使用 3×3 全矩形结构元素时，因为邻域中存在一个 0，中心输出为 0；若 9 个值全为 255，中心才输出 255。</p>
-<h3>4.3 膨胀：白色前景的局部“有一个就够”</h3>
-<p>同样的 3×3 邻域只要有一个 255，中心就可以输出 255。原来前景周围的一圈背景像素因此可能被纳入前景，物体变粗、细小间隙缩小，靠得很近的两个白色区域可能合并。</p>
-<h3>4.4 开运算：先腐蚀，再膨胀</h3>
-<p>开运算（Opening）定义为先用同一个结构元素腐蚀，再用它膨胀：A ∘ B = (A ⊖ B) ⊕ B。它通常能去除相对于结构元素较小的白色前景噪点，并让主体边界变得较平滑。它不是“只删除噪点”：任何比结构元素更细的真实笔画也可能被去掉。</p>
-<h3>4.5 闭运算：先膨胀，再腐蚀</h3>
-<p>闭运算（Closing）定义为先膨胀，再腐蚀：A • B = (A ⊕ B) ⊖ B。它通常能填补较小的黑色孔洞、连接相近的白色区域或弥合窄缝。若两个目标间距小于膨胀影响范围，它们可能被错误地连成一个对象。</p>
-<p class="callout"><strong>记忆顺序：</strong>开 = 先腐蚀后膨胀；闭 = 先膨胀后腐蚀。开运算从“去掉小白物”入手，闭运算从“填补小黑洞”入手。结果并不意味着面积一定严格变小/变大于所有边界条件下的直觉，尤其要留意图像边界和结构元素锚点。</p></section>
-<section><h2>5. C++ / OpenCV 实践</h2>
-<pre>#include &lt;opencv2/opencv.hpp&gt;
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">05 · MORPHOLOGY</span><a href="./04-thresholding.html">← 04 阈值分割</a><a href="./06-components-contours.html">06 连通域与轮廓 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">05 · MORPHOLOGY</div>
+    <h1>零件掩膜太脏：开运算去噪点，闭运算补孔洞</h1>
+    <p>阈值之后，掩膜里总有孤立小白点、小孔、窄缝断裂和细线。形态学用一个小“模具”在图上滑动，按形状清理——但核的大小必须和目标尺度匹配。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：清理二值掩膜，让后续连通域计数稳定；去噪点、填小孔、接窄缝，同时保留细线、不把相邻对象粘在一起。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/mask/04-result.png" alt="目标结果缩略图"><span>目标：噪点消失、小孔填上、细线保留；粘连分离要靠距离变换/分水岭，不是加大闭运算核。</span></div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 05 课</span><img src="assets/img/tasks/mask/00-mask.png" alt="含小白点、小孔、断缝和细线的合成二值掩膜"></div>
+</section>
 
-int main() {
-    // 约定：白色(255)是待处理前景，黑色(0)是背景
-    cv::Mat binary = cv::imread("mask.png", cv::IMREAD_GRAYSCALE);
-    if (binary.empty()) return 1;
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/mask/00-mask.png" data-tag="① 输入" data-label="含噪点/孔洞/断缝的二值掩膜" data-see="小白点、圆孔、断开的横线、两块几乎相接的矩形。" data-what="二值掩膜：白 = 前景，黑 = 背景。" data-why="先诊断形状问题类型，再选开/闭/腐蚀/膨胀。" data-risk="这是合成教学掩膜；真实掩膜还要先做好阈值分割。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 20, &quot;w&quot;: 35, &quot;h&quot;: 60, &quot;label&quot;: &quot;噪点/断缝/细线&quot;}"><img src="assets/img/tasks/mask/00-mask.png" alt="" loading="lazy"><span><b>含噪点/孔洞/断缝的二值掩膜</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/mask/01-open.png" data-tag="② 开运算" data-label="开运算（7×7）：去掉小白点" data-see="孤立小白点消失，大块形状基本保持，细线变细。" data-what="先腐蚀（小白点被吃掉）再膨胀（大块恢复）。" data-why="开运算适合去小白点、毛刺、细连接。" data-risk="核大于细线宽度时，细线会被直接删除。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 20, &quot;w&quot;: 35, &quot;h&quot;: 60, &quot;label&quot;: &quot;小白点被清除&quot;}"><img src="assets/img/tasks/mask/01-open.png" alt="" loading="lazy"><span><b>开运算（7×7）：去掉小白点</b><small>② 开运算</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/mask/02-close.png" data-tag="③ 闭运算" data-label="闭运算（5×5）：填小孔、接窄缝" data-see="小孔被填上，断开的横线接上；但两块相邻矩形也被连成一块。" data-what="先膨胀（缝隙/孔洞被填）再腐蚀（外轮廓恢复）。" data-why="闭运算适合填小孔、接小断裂。" data-risk="也会把相邻对象粘在一起，计数/分割任务要特别小心。" data-anno="{&quot;x&quot;: 8, &quot;y&quot;: 45, &quot;w&quot;: 40, &quot;h&quot;: 45, &quot;label&quot;: &quot;相邻对象被粘连&quot;}"><img src="assets/img/tasks/mask/02-close.png" alt="" loading="lazy"><span><b>闭运算（5×5）：填小孔、接窄缝</b><small>③ 闭运算</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/mask/03-too-big.png" data-tag="④ 反例" data-label="核过大（13×13）：细线被吃掉" data-see="细横线消失，断缝变大，形状细节丢失。" data-what="结构元素尺度超过目标尺度，腐蚀阶段直接把细结构删掉。" data-why="核大小不是越大越干净。" data-risk="形态学不理解“零件”，只看结构元素覆盖范围内的前景。" data-anno="{&quot;x&quot;: 60, &quot;y&quot;: 35, &quot;w&quot;: 32, &quot;h&quot;: 18, &quot;label&quot;: &quot;细线被删&quot;}"><img src="assets/img/tasks/mask/03-too-big.png" alt="" loading="lazy"><span><b>核过大（13×13）：细线被吃掉</b><small>④ 反例</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/mask/04-result.png" data-tag="⑤ 结果" data-label="先开后闭：去噪 + 补孔，保留细线" data-see="小白点没了，小孔填上，细线保留，两块相邻矩形仍分开。" data-what="小核开运算去噪 → 小核闭运算补孔/接缝。" data-why="按问题组合操作，用最小必要核。" data-risk="若两个零件真的粘连，闭运算不是分离工具，应考虑距离变换/分水岭。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 20, &quot;w&quot;: 35, &quot;h&quot;: 60, &quot;label&quot;: &quot;清理后掩膜&quot;}"><img src="assets/img/tasks/mask/04-result.png" alt="" loading="lazy"><span><b>先开后闭：去噪 + 补孔，保留细线</b><small>⑤ 结果</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/mask/00-mask.png" alt="含噪点/孔洞/断缝的二值掩膜">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/mask/00-mask.png" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 5</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat mask = cv::imread(&quot;mask.png&quot;, cv::IMREAD_GRAYSCALE);</span>
+<span class="p2-code-line" data-step="all">    if (mask.empty()) return 1;</span>
+<span class="p2-code-line" data-step="2">    cv::Mat kOpen = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(7, 7));</span>
+<span class="p2-code-line" data-step="2">    cv::Mat opened; cv::morphologyEx(mask, opened, cv::MORPH_OPEN, kOpen);</span>
+<span class="p2-code-line" data-step="3">    cv::Mat kClose = cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(5, 5));</span>
+<span class="p2-code-line" data-step="3">    cv::Mat closed; cv::morphologyEx(opened, closed, cv::MORPH_CLOSE, kClose);</span>
+<span class="p2-code-line" data-step="4">    cv::Mat tooBig; cv::morphologyEx(mask, tooBig, cv::MORPH_OPEN,</span>
+<span class="p2-code-line" data-step="4">        cv::getStructuringElement(cv::MORPH_ELLIPSE, cv::Size(13, 13)));</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;opened.png&quot;, opened); cv::imwrite(&quot;closed.png&quot;, closed);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;too_big.png&quot;, tooBig);</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
 
-    cv::Mat eroded, dilated, opened, closed;
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>面对不同形状问题，开运算、闭运算、腐蚀怎么选？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/mask/01-open.png" data-title="开运算" data-alt="开运算 结果" data-verdict="去小白点、毛刺、细连接；先腐蚀后膨胀，大块基本保持。核不能大于要保留的细结构。"><img src="assets/img/tasks/mask/01-open.png" alt="开运算 输出" loading="lazy"><span><b>开运算<span class="p2-badge">去噪点</span></b><small>去小白点、毛刺、细连接；先腐蚀后膨胀，大块基本保持。核不能大于要保留的细结构。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/mask/02-close.png" data-title="闭运算" data-alt="闭运算 结果" data-verdict="填小黑孔、接窄缝；先膨胀后腐蚀，但可能把相邻对象粘连，计数前要检查连通域数量。"><img src="assets/img/tasks/mask/02-close.png" alt="闭运算 输出" loading="lazy"><span><b>闭运算<span class="p2-badge">补孔/接缝</span></b><small>填小黑孔、接窄缝；先膨胀后腐蚀，但可能把相邻对象粘连，计数前要检查连通域数量。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/mask/03-too-big.png" data-title="腐蚀" data-alt="腐蚀 结果" data-verdict="让前景整体变细/缩小；可去掉小连通域，但会让目标变小甚至消失，不能自动恢复。"><img src="assets/img/tasks/mask/03-too-big.png" alt="腐蚀 输出" loading="lazy"><span><b>腐蚀<span class="p2-badge">整体变细</span></b><small>让前景整体变细/缩小；可去掉小连通域，但会让目标变小甚至消失，不能自动恢复。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/mask/01-open.png" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
 
-    // 5x5 矩形结构元素；锚点默认位于中心
-    cv::Mat kernel = cv::getStructuringElement(
-        cv::MORPH_RECT, cv::Size(5, 5)
-    );
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：切换操作与核大小，观察掩膜怎么变</h2></div><p>在 320×200 的二值掩膜上实时执行腐蚀/膨胀/开/闭，同时显示连通域数量变化。</p></div>
+  
+<div class="p2-lab-grid" data-lab="morph">
+  <div class="p2-lab-canvas"><canvas id="labMorph" width="664" height="246"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labMorphOp">形态学操作</label><select id="labMorphOp"><option value="erode">腐蚀 Erode</option><option value="dilate">膨胀 Dilate</option><option value="open" selected>开运算 Open</option><option value="close">闭运算 Close</option></select></div>
+    <div class="p2-field"><label for="labMorphKernel">结构元素（椭圆）</label><select id="labMorphKernel"><option value="3">3 × 3</option><option value="5" selected>5 × 5</option><option value="7">7 × 7</option><option value="11">11 × 11</option></select></div>
+    <div class="p2-lab-status" id="labMorphStatus">正在加载二值掩膜…</div>
+    <p class="p2-lab-note">OpenCV 对应 <code>getStructuringElement()</code> + <code>erode()/dilate()/morphologyEx()</code>。</p>
+  </div>
+</div>
+</section>
 
-    cv::erode(binary, eroded, kernel);
-    cv::dilate(binary, dilated, kernel);
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>先确认前景极性</h3><p>OpenCV 形态学默认对高值（白色）操作。黑字白底时，腐蚀会让黑字变粗——因为黑色区域是低值，腐蚀取邻域最小值反而向外扩张。</p></div>
+<div class="p2-mini"><h3>核的形状与尺寸</h3><p>矩形/十字/椭圆对细线、角点的效果不同；尺寸要以噪点尺度和目标最小结构为依据，而不是凭视觉随意选。</p></div>
+<div class="p2-mini"><h3>粘连不是闭运算的活</h3><p>两个对象已经粘在一起时，继续加闭运算核只会更粘；应先做实例分离（距离变换/分水岭）或改善分割。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>文档 OCR：二值化 → 小核开运算去孤立噪点 → 闭运算补断裂笔画 → 连通域/版面分析；核太大可能破坏细字体。</p>
+</section>
 
-    // 开：先腐蚀再膨胀
-    cv::morphologyEx(binary, opened, cv::MORPH_OPEN, kernel);
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>二值掩膜</span><i>→</i><span>开运算 7×7</span><i>→</i><span>闭运算 5×5</span><i>→</i><span>核过大 13×13（反例）</span><i>→</i><span>先开后闭结果</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>对黑字白底的二值图执行腐蚀，为什么你看到的黑色文字可能反而变粗？</p>
+    <details><summary>查看参考思路</summary><p>灰度腐蚀取邻域最小值。黑字是低值、白底是高值时，黑色区域会向外扩展。常见“腐蚀使目标变小”的说法默认白色是前景，因此必须先明确前景极性。</p></details>
+  </div>
+</section>
 
-    // 闭：先膨胀再腐蚀
-    cv::morphologyEx(binary, closed, cv::MORPH_CLOSE, kernel);
+<section class="p2-section courseware-links" id="courseware">
 
-    cv::imwrite("eroded.png", eroded);
-    cv::imwrite("dilated.png", dilated);
-    cv::imwrite("opened.png", opened);
-    cv::imwrite("closed.png", closed);
-    return 0;
-}</pre>
-<p><strong>输入与输出：</strong>本例读取灰度图，假设它已经是 0/255 二值掩膜，白色为前景。输出图像尺寸、类型与输入一致。形态学 API 也可处理灰度图：腐蚀取邻域最小值，膨胀取邻域最大值，因此不要求输入一定只有 0 和 255；但若要解释为对象形状变化，最好先明确二值前景约定。</p>
-<p><strong>结构元素形状：</strong><code>cv::getStructuringElement()</code> 可生成 <code>MORPH_RECT</code>、<code>MORPH_CROSS</code> 和 <code>MORPH_ELLIPSE</code>。矩形更容易影响水平/垂直及对角附近的结构；十字偏向水平和垂直方向；椭圆更接近各方向均衡的邻域。实际效果仍与尺寸、锚点和目标方向有关。</p>
-<p><strong>迭代次数：</strong>可给 <code>erode</code>、<code>dilate</code> 或 <code>morphologyEx</code> 传入 <code>iterations</code>。对单次腐蚀/膨胀，增加迭代次数会扩大累计作用范围。对 OpenCV 的开/闭运算，迭代参数作用于内部的腐蚀和膨胀阶段；不要把它误认为“完整开运算重复 N 次”的严格等价写法。</p>
-<p><strong>编译运行：</strong>使用 OpenCV 4.x 常见接口，链接 core、imgproc、imgcodecs 模块。运行后检查四张输出图，尤其观察细笔画、孔洞和相邻对象是否发生非预期变化。</p></section>
-<section><h2>6. 常见误区与失败边界</h2>
-<ul>
-<li><strong>忘记前景颜色约定：</strong>形态学在灰度图上按最小/最大值处理。若本来要清理的目标是黑色、背景是白色，直接套用“腐蚀会让目标变小”的口头结论可能得到相反直觉。先统一或确认前景极性。</li>
-<li><strong>把开运算理解成只删噪点：</strong>它会删除结构元素无法容纳的细小前景结构。真实的细线、字符细笔画也可能被误删。</li>
-<li><strong>把闭运算理解成只填孔洞：</strong>它也可能把相邻对象连接起来。对计数、测量任务而言，这会把两个目标变成一个连通区域。</li>
-<li><strong>结构元素越大越强越好：</strong>尺寸越大，影响的几何尺度越大。若结构元素接近目标本身的宽度，目标可能整体消失或严重变形。</li>
-<li><strong>只试矩形核：</strong>十字、椭圆和矩形的邻域形状不同。细长结构、斜向间隙和圆形目标可能对核形状敏感。</li>
-<li><strong>把形态学当成语义识别：</strong>算法不知道哪些白色区域是文字、灰尘或零件。它只执行局部几何规则；复杂背景不能靠形态学自动理解。</li>
-<li><strong>忽略边界效应：</strong>图像边缘附近的邻域不完整，边界填充值会影响结果。对贴近画面边缘的目标，要检查 OpenCV 的 borderType / borderValue 设置及输出边缘。</li>
-<li><strong>对彩色图直接做对象形状判断：</strong>彩色形态学会按通道分别处理，不等于“理解彩色物体”。通常先生成可靠的单通道掩膜，再做形状清理。</li>
-</ul></section>
-<section><h2>7. 放进真实任务：不要孤立地使用形态学</h2>
-<p><strong>文档 OCR：</strong>灰度化 → 降噪 → 自适应阈值 → 小尺度开运算去除孤立黑白噪点（先确认文字前景极性）→ 必要时闭运算修补断裂笔画 → 连通域/版面分析 → OCR。核太大可能破坏细字体，必须在真实字号上验证。</p>
-<p><strong>工业零件计数：</strong>光源与曝光控制 → 阈值分割 → 小尺度开运算清理孤立噪点 → 连通域统计 → 按面积、长宽比和位置筛选。若两个零件被粘连，闭运算通常不是解决方向；可以考虑距离变换与分水岭等分离方法。</p>
-<p><strong>细胞/颗粒图像：</strong>分割得到候选区域 → 根据孔洞或颗粒连接情况选择闭/开运算 → 连通域和形状统计 → 人工抽查误合并、误删除样本。核尺寸应以目标直径和噪点尺度为依据，而不是凭视觉随意选。</p></section>
-<section><h2>8. 理解检查</h2>
-<p><strong>题目一：</strong>白色前景中有一个小白点噪声，你想尽量去掉它，同时保留主体。为什么应该先尝试开运算，而不是闭运算？</p>
-<details><summary>查看参考思路</summary><p>开运算先腐蚀，小于结构元素尺度的白色小点可能消失，再膨胀恢复较大主体。闭运算先膨胀，可能让白色小点更明显或连接邻近前景，它主要针对小黑洞和窄缝。若主体本身有细结构，开运算也可能误删它们。</p></details>
-<p><strong>题目二：</strong>两个零件之间只有 2 像素宽的黑色缝隙。使用较大的闭运算后，它们变成一个连通区域。问题出在哪里？</p>
-<details><summary>查看参考思路</summary><p>闭运算先膨胀，扩大白色前景，可能跨过窄缝把两个对象连接；后续腐蚀不一定能恢复原来的分离。结构元素尺度超过了对象间隙允许的范围。若任务是分开粘连对象，应考虑距离变换/分水岭，而不是继续加大闭运算核。</p></details>
-<p><strong>题目三：</strong>对黑字白底的二值图执行腐蚀，为什么你看到的黑色文字可能反而变粗？</p>
-<details><summary>查看参考思路</summary><p>灰度腐蚀取邻域最小值。黑字是低值、白底是高值时，黑色区域会向外扩展。常见“腐蚀使目标变小”的说法默认白色是前景，因此必须先明确前景极性。</p></details>
-<p><strong>动手任务：</strong>准备一张含小噪点、细线和相邻目标的二值掩膜。分别尝试 3×3、5×5、9×9 的矩形与椭圆结构元素，记录：噪点是否消失、细线是否断裂、相邻对象是否粘连。选出满足业务目标的最小结构元素，并解释为什么。</p></section>
-<section id="courseware" class="courseware-links">
 <h2>配套课件（dip19）</h2>
 <p>本页讲腐蚀、膨胀、开运算与闭运算，可对照南京大学《数字图像处理》第 16 讲“形态学处理”的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -128,75 +145,10 @@ int main() {
 <p class="cw-note">课件中的指纹去噪、边界提取等例子，可以帮助理解本页“结构元素尺度与目标尺度匹配”的问题。</p>
 </section>
 </main>
-<script>
-(function(){
-  var W=360,H=240;
-  var input=document.getElementById('morphInput'),output=document.getElementById('morphOutput');
-  var ictx=input.getContext('2d'),octx=output.getContext('2d');
-  var op=document.getElementById('morphOp'),shape=document.getElementById('kernelShape'),size=document.getElementById('kernelSize'),iter=document.getElementById('iterations');
-  var source=new Uint8Array(W*H);
-  function setRect(x0,y0,x1,y1,value){for(var y=y0;y<y1;y++)for(var x=x0;x<x1;x++)if(x>=0&&x<W&&y>=0&&y<H)source[y*W+x]=value;}
-  function disk(cx,cy,r,value){for(var y=-r;y<=r;y++)for(var x=-r;x<=r;x++)if(x*x+y*y<=r*r){var xx=cx+x,yy=cy+y;if(xx>=0&&xx<W&&yy>=0&&yy<H)source[yy*W+xx]=value;}}
-  function makeSource(){
-    source.fill(0);
-    // 左侧主体与小孔
-    setRect(28,35,142,104,1);disk(84,68,10,0);
-    // 主体边缘小凸起与细小孤立噪点
-    setRect(17,53,27,58,1);setRect(42,24,48,34,1);setRect(151,48,156,54,1);
-    disk(169,32,3,1);disk(188,89,2,1);disk(20,120,2,1);
-    // 一条窄连接以及右侧相邻的两个区域
-    setRect(142,68,207,72,1);
-    setRect(207,47,252,91,1);setRect(258,47,303,91,1);
-    // 中间 6 像素间隔，闭运算核增大后可能将其桥接
-    // 右下区域有一个小黑孔
-    setRect(225,135,320,207,1);disk(270,171,5,0);
-    // 细线：观察腐蚀/开运算是否将其移除
-    setRect(38,166,151,169,1);
-  }
-  function kernelPoints(n,kind){
-    var pts=[],r=(n-1)/2;
-    for(var y=-r;y<=r;y++)for(var x=-r;x<=r;x++){
-      var keep=kind==='rect'||(kind==='cross'?(x===0||y===0):(x*x+y*y<=r*r+0.25));
-      if(keep)pts.push([x,y]);
-    }
-    return pts;
-  }
-  function morphOnce(src,pts,isDilate){
-    var dst=new Uint8Array(W*H);
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var value=isDilate?0:1;
-      for(var i=0;i<pts.length;i++){
-        var xx=x+pts[i][0],yy=y+pts[i][1];
-        // 图像外部按背景 0 处理
-        var pixel=(xx<0||xx>=W||yy<0||yy>=H)?0:src[yy*W+xx];
-        if(isDilate){if(pixel){value=1;break;}}
-        else if(!pixel){value=0;break;}
-      }
-      dst[y*W+x]=value;
-    }
-    return dst;
-  }
-  function repeatMorph(src,pts,isDilate,count){var out=src;for(var i=0;i<count;i++)out=morphOnce(out,pts,isDilate);return out;}
-  function renderCanvas(ctx,data){
-    var image=ctx.createImageData(W,H);
-    for(var i=0;i<data.length;i++){var p=i*4,v=data[i]?245:12;image.data[p]=v;image.data[p+1]=v;image.data[p+2]=v;image.data[p+3]=255;}
-    ctx.putImageData(image,0,0);
-  }
-  function render(){
-    var n=Number(size.value),count=Number(iter.value),pts=kernelPoints(n,shape.value),result=source;
-    if(op.value==='erode')result=repeatMorph(source,pts,false,count);
-    if(op.value==='dilate')result=repeatMorph(source,pts,true,count);
-    if(op.value==='open')result=repeatMorph(repeatMorph(source,pts,false,count),pts,true,count);
-    if(op.value==='close')result=repeatMorph(repeatMorph(source,pts,true,count),pts,false,count);
-    renderCanvas(ictx,source);renderCanvas(octx,result);
-    document.getElementById('kernelOut').textContent=n+' × '+n;
-    document.getElementById('iterationsOut').textContent=count;
-    var names={none:'原图（未处理）',erode:'腐蚀：白色前景收缩',dilate:'膨胀：白色前景扩张',open:'开运算：先腐蚀，再膨胀',close:'闭运算：先膨胀，再腐蚀'};
-    document.getElementById('morphStatus').textContent='当前：'+names[op.value]+'；结构元素='+({rect:'矩形',cross:'十字',ellipse:'椭圆'}[shape.value])+' '+n+'×'+n+'；迭代='+count+'。';
-  }
-  [op,shape,size,iter].forEach(function(el){el.addEventListener('input',render);el.addEventListener('change',render);});
-  document.getElementById('morphReset').addEventListener('click',function(){op.value='none';shape.value='rect';size.value=5;iter.value=1;render();});
-  makeSource();render();
-})();
-</script>
-</body></html>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

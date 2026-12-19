@@ -1,127 +1,143 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>固定阈值与自适应阈值 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}.wrap{width:min(980px,calc(100% - 36px));margin:auto}nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb}.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
-.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
-.labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.canvas-note{font-size:13px;color:var(--muted)}
-details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}
-@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}}
-.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>手机拍合同：一边亮一边暗，怎么把字分出来 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：光照左亮右暗的合同页，需要得到可读的二值文字掩膜；固定阈值和 Otsu 都会失败。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">04 · IMAGE THRESHOLDING</div><h1>固定阈值与自适应阈值</h1><p>扫描件一边亮、一边暗，整张纸上同样深的文字却有的清楚、有的消失。你需要把像素分成“前景”和“背景”，但一个全图统一的灰度门槛未必适合每个位置。本节要解决的不是“怎么把图片变黑白”，而是：面对不同光照条件，应该选择哪种阈值策略？</p></header>
-<main class="wrap">
-<section><h2>1. 先分清任务：阈值分割不是边缘检测</h2>
-<p>边缘检测问的是：“哪里发生了明显变化？”阈值分割问的是：“这个像素属于亮的一类还是暗的一类？”二者都可能输出黑白图，但判断依据不同。</p>
-<p>例如一张白纸上的黑色文字：阈值分割希望把文字像素整体归为前景；边缘检测更关注每个笔画两侧亮度变化的位置。前者通常得到笔画区域，后者通常得到笔画轮廓线。</p>
-<div class="callout"><strong>先问业务问题：</strong>你要的是一张前景/背景掩膜（mask），还是物体边界的位置？要分区域，考虑阈值；要找变化位置，考虑 Sobel/Canny。不要因为两者结果都是黑白图就把它们当成同一种算法。</div></section>
-<section><h2>2. 场景选择：固定阈值、Otsu 还是自适应？</h2>
-<table><tr><th>图像现象 / 任务</th><th>优先尝试</th><th>为什么</th><th>限制与检查</th></tr>
-<tr><td>背景亮度基本均匀，前景与背景灰度差明显</td><td>全局固定阈值</td><td>一个阈值就能把两类像素分开，计算简单、结果可控</td><td>阴影或渐变照明会让同一阈值在不同位置失效</td></tr>
-<tr><td>想自动选择一个全图阈值，直方图大致有两类峰</td><td>Otsu（大津法）</td><td>根据灰度直方图选择使类间差异最大的阈值，减少手工试阈值</td><td>它仍然是全局阈值；直方图不是清晰两类时未必理想</td></tr>
-<tr><td>画面存在局部阴影、亮度渐变，如手机拍摄的纸张</td><td>自适应阈值</td><td>每个位置根据附近邻域计算自己的阈值</td><td>窗口太小会受笔画/纹理影响，太大会跟不上局部光照变化</td></tr>
-<tr><td>背景纹理复杂、前景与背景灰度重叠</td><td>不要只靠阈值</td><td>阈值只能按灰度规则分类，无法理解纹理或对象语义</td><td>考虑颜色、形态、特征或学习型分割，并用真实样本验证</td></tr></table>
-<p class="callout"><strong>选择口诀：</strong>光照均匀先试固定阈值；全图两类灰度明显、但阈值未知，试 Otsu；局部亮度不一致，试自适应阈值。Otsu 解决“阈值取多少”，自适应阈值解决“不同位置是否需要不同阈值”。</p></section>
-<section><h2>3. 白话直觉：给像素发一张“过线通行证”</h2>
-<p>把每个像素想成一个亮度分数，范围是 0 到 255。假设纸张约为 220，黑字约为 35。固定阈值 T=128 就像规定：分数大于 128 的归为白色，小于等于 128 的归为黑色。</p>
-<p>但如果纸张左边亮度是 230，右边因为阴影只有 105，阈值 128 就会把右边的纸张误判成黑色。自适应阈值的想法是：不再全班统一划线，而是参考每个学生周围同学的分数，给不同位置设不同门槛。</p>
-<p><strong>类比边界：</strong>算法不是识别“纸张”或“文字”，它只根据像素灰度和局部统计量做判断。局部窗口中若文字占比很大、背景有纹理，局部参考值也可能被带偏。</p></section>
-<section><h2>4. 动手实验：让光照从左亮右暗，观察哪种方法还能分开文字</h2>
-<p>示意图包含浅色纸面、深色字符和从左向右变暗的照明。左侧是输入灰度图，右侧是分割结果；所有算法都在同一份输入上运行。</p>
-<div class="controls">
-<label for="thMethod">方法 <select id="thMethod"><option value="fixed">固定阈值</option><option value="otsu">Otsu 自动全局阈值</option><option value="mean">自适应·局部均值</option><option value="gaussian">自适应·局部高斯加权</option></select></label>
-<label for="thValue">全局阈值 <input id="thValue" type="range" min="30" max="220" value="128"><output id="thValueOut">128</output></label>
-<label for="blockSize">邻域尺寸 <input id="blockSize" type="range" min="3" max="31" step="2" value="15"><output id="blockOut">15</output></label>
-<label for="cValue">C 值 <input id="cValue" type="range" min="-20" max="30" value="8"><output id="cOut">8</output></label>
-<label for="inverse">输出方向 <select id="inverse"><option value="normal">亮像素输出白色</option><option value="inverse">暗像素输出白色（文字掩膜）</option></select></label>
-<button id="resetThreshold" type="button">重置示意图</button></div>
-<div class="labgrid"><figure><figcaption>输入灰度图（亮度渐变 + 深色字符）</figcaption><canvas id="thresholdInput" width="480" height="270"></canvas></figure><figure><figcaption>阈值分割结果（白色表示被选中的一类）</figcaption><canvas id="thresholdOutput" width="480" height="270"></canvas></figure></div>
-<p id="thresholdStatus" class="result" aria-live="polite">当前方法：固定阈值。</p>
-<p class="canvas-note">这是浏览器中的教学实现：Otsu 使用灰度直方图最大化类间方差；自适应方法逐像素计算局部均值或高斯加权均值。为便于实时演示，边界采用复制邻近像素的方式处理；结果用于理解算法，不承诺与 OpenCV 每个边界像素完全一致。</p></section>
-<section><h2>5. 正式原理：全局门槛与局部门槛</h2>
-<h3>5.1 固定阈值：全图使用同一个 T</h3>
-<p>对灰度像素 I(x,y)，二值阈值的规则是：若 I(x,y) 大于 T，输出 maxValue；否则输出 0。反向二值化则交换这两种结果。T 是阈值，maxValue 是前景输出的数值，常见设置为 255。</p>
-<p>数值例子：T=128、maxValue=255。像素值 35 输出 0，像素值 200 输出 255；若使用反向二值化，35 输出 255，200 输出 0。阈值比较使用严格的大于关系，因此像素恰好等于 T 时进入“否则”分支。</p>
-<h3>5.2 Otsu：让直方图帮你选一个全局 T</h3>
-<p>Otsu 会尝试不同候选阈值，把灰度分成低灰度类和高灰度类，选择让两类尽量分开的阈值。常见解释是最大化类间方差：两类均值越远、两类像素数量越有代表性，分离得分越高。</p>
-<p>它不需要你手工指定 T，但它并不知道哪里有阴影，也不会为图像左边和右边分别选阈值。若直方图是多峰、前景背景灰度高度重叠，或前景只占极少像素，自动结果也可能不符合业务目标。</p>
-<h3>5.3 自适应阈值：每个位置从邻域估计 T(x,y)</h3>
-<p>局部均值法使用邻域内像素的平均值；局部高斯法使用中心权重更高的高斯加权平均。OpenCV 的常见规则是局部统计值减去常数 C，作为该位置的阈值。对于 THRESH_BINARY，当前像素大于局部阈值时输出 maxValue，否则输出 0。</p>
-<p>因此 C 不是“对比度增强量”，而是从局部参考阈值中减去的偏移量。C 增大，局部阈值降低，更多像素可能被判为白色；C 减小，阈值升高，白色像素通常减少。具体变化还取决于输出方向和输入图像。</p>
-<h3>5.4 blockSize 为什么必须是大于 1 的奇数？</h3>
-<p>窗口要围绕当前像素对称，奇数尺寸才有唯一中心像素。窗口太小，局部统计容易受到单个笔画、噪点影响；窗口太大，局部变化被平均掉，可能无法跟随快速变化的阴影。它不是越大越好，应该结合字符/目标尺寸和光照变化尺度来选。</p></section>
-<section><h2>6. C++ / OpenCV 实践</h2>
-<pre>#include &lt;opencv2/opencv.hpp&gt;
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">04 · THRESHOLDING</span><a href="./03-edge-detection.html">← 03 边缘检测</a><a href="./05-morphology.html">05 形态学 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">04 · THRESHOLDING</div>
+    <h1>手机拍合同：一边亮一边暗，怎么把字分出来</h1>
+    <p>同一张合同，左边光线足、右边落在阴影里。固定阈值把右边整片判成文字或背景，字直接消失。任务：把文字从纸面分出来，给 OCR 做前处理。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：光照左亮右暗的合同页，需要得到可读的二值文字掩膜；固定阈值和 Otsu 都会失败。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/text/06-clean.png" alt="目标结果缩略图"><span>目标：右侧文字完整保留、背景干净；输出黑底白字掩膜（THRESH_BINARY_INV）。</span></div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 04 课</span><img src="assets/img/tasks/text/00-original.jpg" alt="模拟手机拍摄的合同页：左侧明亮、右侧明显偏暗"></div>
+</section>
 
-int main() {
-    cv::Mat gray = cv::imread("document.jpg", cv::IMREAD_GRAYSCALE);
-    if (gray.empty()) return 1;
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/text/00-original.jpg" data-tag="① 输入" data-label="手机拍合同（模拟光照不均）" data-see="左边亮、右边暗，中间还有一道阴影。" data-what="同一张白纸在画面中亮度差很大。" data-why="先观察光照分布，不要直接套固定阈值。" data-risk="这是合成教学图（模拟拍摄光照），不是实拍。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 8, &quot;w&quot;: 40, &quot;h&quot;: 84, &quot;label&quot;: &quot;暗部文字&quot;}"><img src="assets/img/tasks/text/00-original.jpg" alt="" loading="lazy"><span><b>手机拍合同（模拟光照不均）</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/text/02-profile.jpg" data-tag="② 诊断" data-label="灰度化 + 列平均亮度" data-see="左图灰度；右侧曲线从左到右明显下降。" data-what="列平均亮度量化了“左亮右暗”。" data-why="全局直方图会把两段亮度混在一起，局部差异要看位置。" data-risk="只看一个全局阈值会忽略位置。" data-anno="{&quot;x&quot;: 62, &quot;y&quot;: 8, &quot;w&quot;: 36, &quot;h&quot;: 76, &quot;label&quot;: &quot;亮度剖面&quot;}"><img src="assets/img/tasks/text/02-profile.jpg" alt="" loading="lazy"><span><b>灰度化 + 列平均亮度</b><small>② 诊断</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/text/03-fixed.png" data-tag="③ 失败" data-label="固定阈值 T=128：右侧整片变白" data-see="左侧文字正常；右侧几乎整块白色，文字被背景吞没。" data-what="右侧背景灰度约 90 &lt; 128，被当成前景；文字与背景分不开。" data-why="固定阈值假设全图光照一致。" data-risk="阈值调高/调低都救不了：全局一个 T 无法同时适配左右。" data-anno="{&quot;x&quot;: 48, &quot;y&quot;: 8, &quot;w&quot;: 48, &quot;h&quot;: 84, &quot;label&quot;: &quot;右侧文字丢失&quot;}"><img src="assets/img/tasks/text/03-fixed.png" alt="" loading="lazy"><span><b>固定阈值 T=128：右侧整片变白</b><small>③ 失败</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/text/04-otsu.png" data-tag="④ Otsu" data-label="Otsu 自动阈值 T=168：仍然失败" data-see="Otsu 找到 168，右侧依然整片白/大面积误检。" data-what="Otsu 只最大化全局类间方差；光照不均时直方图双峰重叠。" data-why="自动选 T 不等于能处理光照不均。" data-risk="Otsu 适合干净的双峰直方图，不是所有图的万能钥匙。" data-anno="{&quot;x&quot;: 48, &quot;y&quot;: 8, &quot;w&quot;: 48, &quot;h&quot;: 84, &quot;label&quot;: &quot;仍失败&quot;}"><img src="assets/img/tasks/text/04-otsu.png" alt="" loading="lazy"><span><b>Otsu 自动阈值 T=168：仍然失败</b><small>④ Otsu</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/text/05-adaptive.png" data-tag="⑤ 局部阈值" data-label="自适应阈值：每个位置一个 T(x,y)" data-see="右侧文字回来了，笔画完整；背景基本干净。" data-what="对每个像素取邻域均值（blockSize=41）再减常数 C=14 作为局部阈值。" data-why="光照缓慢变化时，局部均值能近似背景亮度。" data-risk="blockSize 太小会把笔画内部也当背景；C 太大/太小会断笔或留噪。" data-anno="{&quot;x&quot;: 48, &quot;y&quot;: 8, &quot;w&quot;: 48, &quot;h&quot;: 84, &quot;label&quot;: &quot;文字恢复&quot;}"><img src="assets/img/tasks/text/05-adaptive.png" alt="" loading="lazy"><span><b>自适应阈值：每个位置一个 T(x,y)</b><small>⑤ 局部阈值</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="5" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/text/06-clean.png" data-tag="⑥ 结果" data-label="形态学闭运算补小断裂" data-see="细笔画更连续，孤立小白点减少。" data-what="2×2 闭运算填补 1 像素级小缝；输出为黑底白字掩膜。" data-why="OCR 前处理需要连续笔画；注意前景极性（THRESH_BINARY_INV）。" data-risk="核过大把相邻笔画粘在一起；闭运算不能修复大面积缺失。" data-anno="{&quot;x&quot;: 8, &quot;y&quot;: 8, &quot;w&quot;: 84, &quot;h&quot;: 84, &quot;label&quot;: &quot;OCR-ready 掩膜&quot;}"><img src="assets/img/tasks/text/06-clean.png" alt="" loading="lazy"><span><b>形态学闭运算补小断裂</b><small>⑥ 结果</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/text/00-original.jpg" alt="手机拍合同（模拟光照不均）">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/text/00-original.jpg" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 6</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat src = cv::imread(&quot;contract.jpg&quot;, cv::IMREAD_GRAYSCALE);</span>
+<span class="p2-code-line" data-step="all">    if (src.empty()) return 1;</span>
+<span class="p2-code-line" data-step="2">    cv::Mat fixedMask, otsuMask, adaptiveMask;</span>
+<span class="p2-code-line" data-step="2">    cv::threshold(src, fixedMask, 128, 255, cv::THRESH_BINARY_INV);</span>
+<span class="p2-code-line" data-step="3">    double t = cv::threshold(src, otsuMask, 0, 255, cv::THRESH_BINARY_INV | cv::THRESH_OTSU);</span>
+<span class="p2-code-line" data-step="4">    // blockSize 必须是大于 1 的奇数；C 从局部均值中减去</span>
+<span class="p2-code-line" data-step="4">    cv::adaptiveThreshold(src, adaptiveMask, 255, cv::ADAPTIVE_THRESH_GAUSSIAN_C,</span>
+<span class="p2-code-line" data-step="4">                          cv::THRESH_BINARY_INV, 41, 14);</span>
+<span class="p2-code-line" data-step="5">    cv::Mat clean;</span>
+<span class="p2-code-line" data-step="5">    cv::morphologyEx(adaptiveMask, clean, cv::MORPH_CLOSE, cv::getStructuringElement(cv::MORPH_RECT, cv::Size(2, 2)));</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;fixed.png&quot;, fixedMask); cv::imwrite(&quot;otsu.png&quot;, otsuMask);</span>
+<span class="p2-code-line" data-step="all">    cv::imwrite(&quot;adaptive.png&quot;, adaptiveMask); cv::imwrite(&quot;clean.png&quot;, clean);</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
 
-    cv::Mat fixedBinary, otsuBinary, adaptiveMean, adaptiveGaussian;
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>同一张光照不均的合同，三种阈值策略怎么选？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/text/03-fixed.png" data-title="固定阈值" data-alt="固定阈值 结果" data-verdict="光照均匀、背景干净时最快最稳；光照一变就整片失败。工业固定光源工位仍常用。"><img src="assets/img/tasks/text/03-fixed.png" alt="固定阈值 输出" loading="lazy"><span><b>固定阈值<span class="p2-badge">均匀光照</span></b><small>光照均匀、背景干净时最快最稳；光照一变就整片失败。工业固定光源工位仍常用。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/text/04-otsu.png" data-title="Otsu" data-alt="Otsu 结果" data-verdict="直方图明显双峰时能自动选 T；光照不均时双峰重叠，仍会失败。"><img src="assets/img/tasks/text/04-otsu.png" alt="Otsu 输出" loading="lazy"><span><b>Otsu<span class="p2-badge">双峰直方图</span></b><small>直方图明显双峰时能自动选 T；光照不均时双峰重叠，仍会失败。</small></span></button>
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/text/05-adaptive.png" data-title="自适应阈值" data-alt="自适应阈值 结果" data-verdict="局部光照不均时首选；blockSize 要大于笔画宽度，C 控制灵敏度；代价是参数更多、可能放大噪声。"><img src="assets/img/tasks/text/05-adaptive.png" alt="自适应阈值 输出" loading="lazy"><span><b>自适应阈值<span class="p2-badge">光照不均首选</span></b><small>局部光照不均时首选；blockSize 要大于笔画宽度，C 控制灵敏度；代价是参数更多、可能放大噪声。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/text/03-fixed.png" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
 
-    // 手工指定全局阈值：T=128，输出最大值=255
-    cv::threshold(gray, fixedBinary, 128, 255, cv::THRESH_BINARY);
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：固定 / Otsu / 自适应阈值同图对比</h2></div><p>在 320×240 的合同灰度图上实时切换三种策略；固定阈值可拖动 T，观察右侧何时整片变成白色。</p></div>
+  
+<div class="p2-lab-grid" data-lab="threshold">
+  <div class="p2-lab-canvas"><canvas id="labThreshold" width="664" height="290"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labThresholdMethod">阈值方法</label><select id="labThresholdMethod"><option value="fixed">固定阈值（可调 T）</option><option value="otsu">Otsu 自动阈值</option><option value="adaptive">自适应阈值（局部均值）</option></select></div>
+    <div class="p2-field"><label for="labThresholdValue">固定阈值 T <output id="labThresholdOut">128</output></label><input id="labThresholdValue" type="range" min="20" max="240" value="128"></div>
+    <div class="p2-lab-status" id="labThresholdStatus">正在加载灰度图…</div>
+    <p class="p2-lab-note">教学用局部均值阈值；OpenCV 的 <code>adaptiveThreshold</code> 常用 <code>ADAPTIVE_THRESH_GAUSSIAN_C</code>，blockSize 必须是大于 1 的奇数。</p>
+  </div>
+</div>
+</section>
 
-    // Otsu 自动寻找全局阈值；返回值就是选出的阈值
-    double otsuT = cv::threshold(
-        gray, otsuBinary, 0, 255,
-        cv::THRESH_BINARY | cv::THRESH_OTSU
-    );
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>固定阈值不是落后</h3><p>工业固定工位光照稳定、背景干净时，固定阈值/Otsu 更快、更易解释和调试；不要为了复杂而复杂。</p></div>
+<div class="p2-mini"><h3>Otsu 的前提</h3><p>直方图应明显双峰、目标与背景灰度可分；光照不均、双峰重叠时 Otsu 也会失败。</p></div>
+<div class="p2-mini"><h3>阈值不是分割的全部</h3><p>灰度高度重叠时，应转向颜色、纹理、区域生长或学习型分割；阈值化也不会自动矫正透视，需要先做 03 的摆正。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>固定光源零件分拣：灰度化 → 固定阈值/Otsu → 连通域统计（06）→ 按面积/位置筛选。</p>
+</section>
 
-    // 自适应局部均值阈值
-    cv::adaptiveThreshold(
-        gray, adaptiveMean, 255,
-        cv::ADAPTIVE_THRESH_MEAN_C,
-        cv::THRESH_BINARY, 15, 8
-    );
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>原图</span><i>→</i><span>灰度 + 亮度剖面</span><i>→</i><span>固定阈值（失败）</span><i>→</i><span>Otsu（仍失败）</span><i>→</i><span>自适应阈值</span><i>→</i><span>形态学清理</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>若后续 findContours 需要白色目标、黑色背景，而阈值结果恰好相反，应优先检查什么？</p>
+    <details><summary>查看参考思路</summary><p>检查使用的是 THRESH_BINARY 还是 THRESH_BINARY_INV，确认前景极性。不要先用形态学参数去补救一个极性相反的掩膜。</p></details>
+  </div>
+</section>
 
-    // 自适应高斯加权阈值
-    cv::adaptiveThreshold(
-        gray, adaptiveGaussian, 255,
-        cv::ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv::THRESH_BINARY, 15, 8
-    );
+<section class="p2-section courseware-links" id="courseware">
 
-    cv::imwrite("fixed.png", fixedBinary);
-    cv::imwrite("otsu.png", otsuBinary);
-    cv::imwrite("adaptive_mean.png", adaptiveMean);
-    cv::imwrite("adaptive_gaussian.png", adaptiveGaussian);
-    return 0;
-}</pre>
-<p><strong>输入要求：</strong><code>adaptiveThreshold</code> 要求 8-bit 单通道输入（CV_8UC1）；本例用 <code>IMREAD_GRAYSCALE</code> 读取。输出与输入同尺寸的 8-bit 单通道图。自适应阈值的 <code>blockSize</code> 必须是大于 1 的奇数。</p>
-<p><strong>关键参数：</strong><code>maxValue</code> 是满足条件时写入的像素值；<code>ADAPTIVE_THRESH_MEAN_C</code> 表示局部算术均值，<code>ADAPTIVE_THRESH_GAUSSIAN_C</code> 表示高斯加权均值；<code>THRESH_BINARY</code> / <code>THRESH_BINARY_INV</code> 决定输出方向；最后两个参数分别是邻域尺寸和 C。</p>
-<p><strong>Otsu 返回值：</strong><code>threshold()</code> 的返回值是实际采用的阈值。与 Otsu 组合时，传入的阈值参数通常设为 0，因为阈值由算法自动计算。Otsu 是全局阈值，不是自适应阈值。</p>
-<p>编译时链接 OpenCV 的 core、imgproc、imgcodecs 模块。可把四张输出图并排保存，观察误分像素集中在哪些区域，再决定是否需要调整参数或改用其他方法。</p></section>
-<section><h2>7. 常见误区与失败边界</h2>
-<ul>
-<li><strong>把 Otsu 当成局部阈值：</strong>它只自动选择一个全图阈值。遇到明显的局部阴影，Otsu 仍可能把暗处纸面切掉。</li>
-<li><strong>把自适应阈值当成万能分割：</strong>它缓解局部亮度变化，但无法解决前景与背景灰度/纹理本身重叠的问题。</li>
-<li><strong>窗口越大越好：</strong>窗口过大时，局部阈值会逐渐失去对小范围照明变化的适应能力；过小又容易受笔画和噪声干扰。</li>
-<li><strong>C 越大不等于效果越好：</strong>C 改变的是局部阈值偏移。应观察文字是否断裂、背景是否出现噪点，而不是只追求白色或黑色像素更多。</li>
-<li><strong>忘记反向二值化：</strong>如果后续算法约定白色为前景，而当前结果是黑字白底，可能需要 <code>THRESH_BINARY_INV</code>。先确认下游算法的前景约定。</li>
-<li><strong>彩色图直接传给 adaptiveThreshold：</strong>该 API 需要单通道 8-bit 图。应先按任务转灰度，或明确选择合适通道/颜色特征，而不是直接传入 BGR 三通道图。</li>
-<li><strong>把纹理噪声当作目标：</strong>局部窗口会跟随局部变化，纸张纤维、压缩噪声和背景纹理也可能被放大成黑白斑点。必要时先降噪，再阈值化。</li>
-</ul></section>
-<section><h2>8. 放进真实任务：阈值只是流水线中的一步</h2>
-<p><strong>手机拍摄的合同/票据：</strong>灰度化 → 轻度去噪 → 自适应阈值 → 形态学清理小噪点/修补笔画 → 连通域或轮廓检查 → OCR。若拍摄存在透视倾斜，通常还要先定位纸张并做透视矫正；阈值化不会自动矫正几何形变。</p>
-<p><strong>固定工位的零件分拣：</strong>控制光源和曝光 → 灰度化 → 固定阈值或 Otsu → 连通域统计面积、位置 → 按尺寸和位置筛选。工业现场若光照稳定，固定阈值往往比复杂方法更容易解释、调试和维护。</p>
-<p><strong>显微/实验图像：</strong>先明确目标与背景的灰度分布、噪声和目标尺度，再比较 Otsu 与局部阈值。若灰度分布高度重叠，应该考虑颜色、纹理、区域生长或学习型分割，不要无限调整阈值参数。</p></section>
-<section><h2>9. 理解检查</h2>
-<p><strong>题目一：</strong>一张纸左边很亮、右边有明显阴影。为什么 Otsu 可能仍然把右侧纸面误判为前景/背景中的另一类？</p>
-<details><summary>查看参考思路</summary><p>因为 Otsu 只从整张图的灰度直方图选择一个全局阈值，并不针对每个位置估计局部亮度。阴影使同一类纸面像素跨越较大灰度范围时，一个全局门槛可能无法同时正确处理亮处和暗处。</p></details>
-<p><strong>题目二：</strong>自适应阈值的 blockSize 从 15 调到 3，结果出现更多零碎黑白斑点，可能是什么原因？</p>
-<details><summary>查看参考思路</summary><p>邻域变小后，局部均值更容易被单个噪点、笔画或纸张纹理影响，局部阈值在空间上变化得更剧烈。可以先降噪，再结合目标笔画宽度和光照变化尺度选择窗口，而不是盲目减小窗口。</p></details>
-<p><strong>题目三：</strong>若后续 <code>findContours</code> 需要白色目标、黑色背景，而阈值结果恰好相反，应优先检查什么？</p>
-<details><summary>查看参考思路</summary><p>检查使用的是 <code>THRESH_BINARY</code> 还是 <code>THRESH_BINARY_INV</code>，确认前景极性。不要先用形态学参数去补救一个极性相反的掩膜。</p></details>
-<p><strong>动手任务：</strong>找一张有阴影的纸张照片，分别运行固定阈值、Otsu、局部均值和局部高斯方法。记录文字断裂、背景误检、局部阴影残留三项现象；每种方法只调整一个参数，并说明你选择最终方案的依据。</p></section>
-<section id="courseware" class="courseware-links">
 <h2>配套课件（dip19）</h2>
 <p>本页讲固定阈值、Otsu 与自适应阈值，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -131,90 +147,10 @@ int main() {
 <p class="cw-note">课件没有展开 Otsu 与自适应阈值（局部阈值）的具体算法，这两部分以本页实验和 OpenCV 实践为准。</p>
 </section>
 </main>
-<script>
-(function(){
-  var W=480,H=270,src=new Array(W*H),seed=24119;
-  var input=document.getElementById('thresholdInput'),output=document.getElementById('thresholdOutput');
-  var ictx=input.getContext('2d'),octx=output.getContext('2d');
-  var method=document.getElementById('thMethod'),th=document.getElementById('thValue'),block=document.getElementById('blockSize'),cval=document.getElementById('cValue'),inverse=document.getElementById('inverse');
-  function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-  function makeSource(){
-    seed=24119;
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var light=232-0.43*x+7*Math.sin(y/42);
-      var v=light+(random()-0.5)*9;
-      // 用多组深色笔画模拟文档文字与短横线
-      var inText=false;
-      var rows=[48,82,116,150,184,218];
-      for(var r=0;r<rows.length;r++){
-        var yy=rows[r];
-        if(y>=yy&&y<yy+13){
-          var xx=x-(r%2?25:0);
-          if((xx>35&&xx<54)||(xx>64&&xx<112)||(xx>123&&xx<145)||(xx>157&&xx<208)||(xx>224&&xx<248)||(xx>264&&xx<316)||(xx>330&&xx<365)||(xx>382&&xx<430))inText=true;
-        }
-      }
-      if(inText)v=28+(random()-0.5)*8;
-      // 少量纸面纹理
-      v+=(random()-0.5)*3;
-      src[y*W+x]=Math.max(0,Math.min(255,Math.round(v)));
-    }
-    var image=ictx.createImageData(W,H);
-    for(var i=0;i<src.length;i++){var p=i*4,v=src[i];image.data[p]=v;image.data[p+1]=v;image.data[p+2]=v;image.data[p+3]=255;}
-    ictx.putImageData(image,0,0);
-  }
-  function at(x,y){x=Math.max(0,Math.min(W-1,x));y=Math.max(0,Math.min(H-1,y));return src[y*W+x];}
-  function otsu(){
-    var hist=new Array(256),total=src.length,sum=0;for(var i=0;i<256;i++)hist[i]=0;
-    for(var j=0;j<total;j++){hist[src[j]]++;sum+=src[j];}
-    var wb=0,sb=0,best=-1,t=0;
-    for(var k=0;k<256;k++){
-      wb+=hist[k];if(!wb)continue;
-      var wf=total-wb;if(!wf)break;
-      sb+=k*hist[k];
-      var mb=sb/wb,mf=(sum-sb)/wf,d=mb-mf,score=wb*wf*d*d;
-      if(score>best){best=score;t=k;}
-    }
-    return t;
-  }
-  function buildLocalMap(r,gaussian){
-    var horizontal=new Float32Array(W*H),map=new Float32Array(W*H),weights=[];
-    var sigma=Math.max(1,r/1.5),weightSum=0;
-    for(var d=-r;d<=r;d++){var w=gaussian?Math.exp(-(d*d)/(2*sigma*sigma)):1;weights.push(w);weightSum+=w;}
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var sum=0;for(var d=-r;d<=r;d++)sum+=at(x+d,y)*weights[d+r];
-      horizontal[y*W+x]=sum;
-    }
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var sum=0;for(var d=-r;d<=r;d++){var yy=Math.max(0,Math.min(H-1,y+d));sum+=horizontal[yy*W+x]*weights[d+r];}
-      map[y*W+x]=sum/(weightSum*weightSum);
-    }
-    return map;
-  }
-  function render(){
-    var kind=method.value,T=Number(th.value),bs=Number(block.value),C=Number(cval.value),inv=inverse.value==='inverse';
-    document.getElementById('thValueOut').textContent=T;document.getElementById('blockOut').textContent=bs;document.getElementById('cOut').textContent=C;
-    var usedT=kind==='otsu'?otsu():T,r=(bs-1)/2,result=new Uint8ClampedArray(W*H),localMap=(kind==='mean'||kind==='gaussian')?buildLocalMap(r,kind==='gaussian'):null;
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var p=y*W+x,threshold=usedT;
-      if(localMap)threshold=localMap[p]-C;
-      var white=src[p]>threshold;
-      if(inv)white=!white;
-      result[p]=white?255:0;
-    }
-    var image=octx.createImageData(W,H);
-    for(var i=0;i<result.length;i++){var p=i*4,v=result[i];image.data[p]=v;image.data[p+1]=v;image.data[p+2]=v;image.data[p+3]=255;}
-    octx.putImageData(image,0,0);
-    var names={fixed:'固定阈值',otsu:'Otsu 自动全局阈值',mean:'自适应局部均值',gaussian:'自适应局部高斯加权'};
-    var msg='当前：'+names[kind];
-    if(kind==='fixed')msg+='；T='+T;
-    if(kind==='otsu')msg+='；自动选出的全局 T='+usedT;
-    if(kind==='mean'||kind==='gaussian')msg+='；blockSize='+bs+'，C='+C+'（局部统计值 - C）';
-    msg+=inv?'；暗像素输出白色。':'；亮像素输出白色。';
-    document.getElementById('thresholdStatus').textContent=msg;
-  }
-  [method,th,block,cval,inverse].forEach(function(el){el.addEventListener('input',render);el.addEventListener('change',render);});
-  document.getElementById('resetThreshold').addEventListener('click',function(){makeSource();method.value='fixed';th.value=128;block.value=15;cval.value=8;inverse.value='normal';render();});
-  makeSource();render();
-})();
-</script>
-</body></html>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

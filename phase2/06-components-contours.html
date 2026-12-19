@@ -1,193 +1,146 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1220">
-<title>连通域、轮廓与形状分析 · OpenCV 第二阶段</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#111d31;--line:#263750;--text:#edf3fc;--muted:#a5b5ca;--cyan:#67d5d0;--blue:#78a9ff;--orange:#f2b66d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}.wrap{width:min(1000px,calc(100% - 36px));margin:auto}
-nav{padding:15px 0;border-bottom:1px solid #ffffff20;color:var(--muted);font-size:13px}nav .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding:40px 0 22px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.15em}h1{font-size:clamp(29px,5vw,44px);line-height:1.25;margin:10px 0}header p,p{color:#c4d1e1}
-section{margin:18px 0;padding:21px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;color:#dce9fb}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ffffff20;vertical-align:top}th{color:var(--cyan)}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1b;padding:15px;border-radius:9px;color:#d8e7fb;overflow-x:auto}
-.callout{padding:13px;border-left:3px solid var(--cyan);background:#14263c}
-.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;gap:8px;align-items:center;color:#dce9fb;font-size:14px}.controls input{accent-color:var(--cyan)}.controls select,button{background:#1c3855;color:white;border:1px solid #52708e;border-radius:8px;padding:8px 10px}
-.labgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.labgrid figure{margin:0;min-width:0}.labgrid figcaption{font-size:13px;color:var(--muted);margin:0 0 6px}canvas{display:block;width:100%;height:auto;background:#080f1b;border-radius:9px;image-rendering:pixelated}.result{color:var(--cyan);font-weight:600}.note{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.stat{padding:10px;border:1px solid #ffffff1c;border-radius:8px;background:#0d1829}.stat b{display:block;color:var(--cyan);font-size:20px}.stat span{font-size:12px;color:var(--muted)}
-details{padding:10px 0}summary{cursor:pointer;color:#b9d0f0}.code-label{color:var(--orange);font-size:13px}
-@media(max-width:620px){section{padding:16px}td,th{padding:7px;font-size:13px}.labgrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.courseware-links p{font-size:14px;color:var(--muted);margin:0 0 10px}.courseware-links ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}.courseware-links li{padding:10px 12px;border:1px solid #ffffff1f;border-radius:8px;background:#0b1627}.courseware-links a{display:block;color:var(--cyan);font-size:14px;font-weight:600;text-decoration:none}.courseware-links a:hover{text-decoration:underline}.courseware-links .cw-meta{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:3px;line-height:1.6}.courseware-links .cw-note{font-size:12px;color:var(--muted);margin:10px 0 0}</style></head>
+<title>传送带零件计数：从掩膜到对象、面积与轮廓 · OpenCV 第二阶段</title>
+<meta name="description" content="真实任务：对零件二值掩膜计数、按面积筛掉噪点、测量外接框；同时识别“粘连导致漏计”。">
+<link rel="stylesheet" href="assets/css/phase2.css">
+</head>
 <body>
-<nav><div class="wrap"><a href="./index.html">← 返回第二阶段目录</a><a href="#courseware">配套课件 ↓</a><a href="../index.html">返回课程首页 ↑</a></div></nav>
-<header class="wrap"><div class="eyebrow">06 · CONNECTED COMPONENTS & CONTOURS</div><h1>连通域、轮廓与形状分析</h1>
-<p>阈值分割已经把零件从背景中分出来了，但业务真正需要的不是一张黑白图：传送带上究竟有几个零件？每个零件的面积和位置是多少？某个零件的边界是否接近圆形？一个环形零件中间有没有孔？本节把“像素掩膜”转成可统计、可测量的区域和边界信息。</p></header>
-<main class="wrap">
-<section><h2>1. 先判断：你需要区域统计，还是边界几何？</h2>
-<p>两种算法都能帮助我们找到图像中的对象，但它们保存的信息不同。选择前先问：后续业务究竟要拿这些结果做什么？</p>
-<table><tr><th>真实需求 / 图像现象</th><th>优先方法</th><th>能得到什么</th><th>限制与检查</th></tr>
-<tr><td>数一数有多少个互不接触的白色颗粒</td><td>连通域</td><td>每个区域一个 label，可统计面积、外接矩形、质心</td><td>两个颗粒一旦粘连，通常会被算成一个区域</td></tr>
-<tr><td>筛掉面积太小的灰尘，只保留大零件</td><td>连通域</td><td>按像素面积、宽高、位置筛选区域</td><td>面积相同不代表语义相同；细长目标可能被面积门槛误删</td></tr>
-<tr><td>测量边界周长、轮廓面积，判断形状</td><td>轮廓</td><td>边界点序列，可计算周长、面积、近似多边形、凸包</td><td>边界质量依赖分割结果；像素锯齿会影响测量</td></tr>
-<tr><td>识别环形区域、孔洞或多层嵌套边界</td><td>轮廓 + RETR_TREE</td><td>轮廓之间的父子层级关系</td><td>只提取最外层会丢掉孔洞边界</td></tr>
-<tr><td>两个目标碰在一起，需要分别计数</td><td>先解决分离，再分析</td><td>距离变换、分水岭或更合适的分割方法</td><td>连通域不会凭空猜出粘连处原本有几个物体</td></tr>
-<tr><td>只需要快速统计各区域的像素数量</td><td>连通域</td><td>像素级区域面积和统计属性</td><td>它不直接给出按顺序排列的边界曲线</td></tr></table>
-<p class="callout"><strong>选择主线：</strong>连通域把“相连的前景像素”分组；轮廓把“区域边缘”表示成点集。计数、面积和位置统计优先连通域；周长、形状和孔洞边界优先轮廓。实际项目常常先用连通域筛选候选，再用轮廓做精细几何分析。</p></section>
-<section><h2>2. ELI5：一张地图上的连片土地和海岸线</h2>
-<p>想象一张黑白地图：白色是陆地，黑色是海水。</p>
-<p><strong>连通域：</strong>把每一片通过相邻像素连在一起的陆地涂成同一种颜色，并给它编号。这样你可以数出有几片陆地，统计每片占了多少格、最左最上在哪里、中心大约在哪里。</p>
-<p><strong>轮廓：</strong>不再给整片陆地编号，而是沿着陆地和海水交界处走一圈，把经过的位置记下来。这样可以研究边界有多长、整体像圆还是像多边形、边缘是否凹凸。</p>
-<p><strong>类比边界：</strong>图像算法只知道像素是否属于前景，以及像素之间的邻接关系。它不知道一片区域在现实中是岛屿、螺母还是灰尘。两个现实物体只要在掩膜中接触，就可能成为同一个连通域；同一个现实物体如果分割断裂，也可能被拆成多个区域。</p></section>
-<section><h2>3. 动手实验 A：4 连通与 8 连通，斜着碰到算不算一组？</h2>
-<p>像素网格中，“相邻”有两种常见定义。4 连通只看上、下、左、右；8 连通还把四个对角方向算进去。改变选项，观察左侧斜角接触的小像素是否合并为同一个区域。</p>
-<div class="controls"><label for="connectivity">邻接规则 <select id="connectivity"><option value="4">4 连通（上下左右）</option><option value="8" selected>8 连通（包含对角）</option></select></label><button id="ccReset" type="button">重置示意图</button></div>
-<div class="labgrid"><figure><figcaption>输入掩膜：白色前景，黑色背景</figcaption><canvas id="ccInput" width="360" height="240"></canvas></figure><figure><figcaption>连通域标签：不同颜色代表不同 label</figcaption><canvas id="ccOutput" width="360" height="240"></canvas></figure></div>
-<div class="stats"><div class="stat"><b id="ccCount">—</b><span>前景连通域数量（不含背景）</span></div><div class="stat"><b id="ccRule">8</b><span>当前邻接规则</span></div><div class="stat"><b id="ccLargest">—</b><span>最大区域面积（像素）</span></div></div>
-<p id="ccStatus" class="result" aria-live="polite">正在分析连通域。</p>
-<p class="note">演示使用逐像素队列搜索（Flood Fill / BFS）实现连通域标记，并绘制外接矩形和质心十字。每个连通域颜色仅用于区分 label，不代表物体类别。输入是教学合成的二值掩膜。</p></section>
-<section><h2>4. 动手实验 B：外轮廓与孔洞边界不是一回事</h2>
-<p>右下方的环形区域有一个黑色孔洞。切换检索模式，观察是否会把孔洞的边界也提取出来。<code>RETR_EXTERNAL</code> 只保留最外层轮廓；<code>RETR_TREE</code> 则保留层级结构中的外边界和内边界。</p>
-<div class="controls"><label for="contourMode">轮廓检索模式 <select id="contourMode"><option value="external">RETR_EXTERNAL（只取外层）</option><option value="tree" selected>RETR_TREE（保留层级）</option></select></label><button id="contourReset" type="button">重置显示</button></div>
-<div class="labgrid"><figure><figcaption>输入二值掩膜</figcaption><canvas id="contourInput" width="360" height="240"></canvas></figure><figure><figcaption>边界像素示意：青色外边界，橙色孔洞边界</figcaption><canvas id="contourOutput" width="360" height="240"></canvas></figure></div>
-<p id="contourStatus" class="result" aria-live="polite">RETR_TREE：示意保留外边界和孔洞边界。</p>
-<p class="note">浏览器实验通过检查前景像素周围的背景邻居，绘制边界像素；孔洞用背景连通性识别。这是帮助理解“外边界/内边界”的教学近似，不是 OpenCV 的边界跟踪、点序列或 hierarchy 实现。真正的轮廓 API 会返回按边界顺序组织的点集。</p></section>
-<section><h2>5. 正式原理：连通域如何给像素编号？</h2>
-<h3>5.1 连通性由邻接关系决定</h3>
-<p>把每个白色像素看成网格中的一个节点。若两个前景像素按照当前邻接规则相邻，就在它们之间连一条边。沿着这些边能够互相到达的所有前景像素构成一个连通域。</p>
-<table><tr><th>当前像素周围</th><th>4 连通邻居</th><th>8 连通邻居</th></tr><tr><td>上、下、左、右</td><td>计入</td><td>计入</td></tr><tr><td>左上、右上、左下、右下</td><td>不计入</td><td>计入</td></tr></table>
-<p>数值例子：只有两个白色像素，分别位于矩阵坐标 (0,0) 和 (1,1)，其余位置都是黑色。它们只在对角线上接触：按 4 连通是两个区域；按 8 连通是一个区域。这个选择会直接改变计数结果，所以必须结合目标形状和业务定义确定。</p>
-<h3>5.2 连通域标记：从一个未访问的白点开始扩展</h3>
-<p>算法扫描整张掩膜。遇到尚未访问的前景像素，就分配一个新 label，并用队列或栈向邻居扩展，把所有可到达的前景像素标成同一个编号。扩展结束后，这个区域的像素数量、最小/最大 x/y、坐标总和等信息就能用于统计面积、外接框和质心。</p>
-<p>假设某个区域只有 4 个像素，坐标依次为 (2,1)、(3,1)、(2,2)、(3,2)。它的面积是 4 像素；外接矩形左上角为 (2,1)，宽 2、高 2；质心为 (2.5,1.5)。质心是像素坐标的平均值，因此可能落在整数像素中心之间。</p>
-<h3>5.3 OpenCV 的统计结果如何读？</h3>
-<p><code>connectedComponentsWithStats()</code> 返回的标签图与输入掩膜同尺寸，标签值是整数。<strong>label 0 永远表示背景</strong>，所以统计数组的行数包含背景行；真正的前景连通域数量是返回的 label 总数减 1。</p>
-<ul><li><code>CC_STAT_LEFT</code>：外接矩形最左侧 x 坐标。</li><li><code>CC_STAT_TOP</code>：外接矩形最上侧 y 坐标。</li><li><code>CC_STAT_WIDTH</code>、<code>CC_STAT_HEIGHT</code>：外接矩形宽和高。</li><li><code>CC_STAT_AREA</code>：该标签包含的前景像素数量。</li><li><code>centroids</code>：每个标签的质心，使用浮点坐标；背景也有一行统计。</li></ul>
-<p class="callout"><strong>注意坐标约定：</strong>图像数组通常按 (row, col) 即 (y, x) 访问；OpenCV 的点坐标写作 (x, y)。stats 的 LEFT/TOP 对应 x/y，不能把行列顺序弄反。</p></section>
-<section><h2>6. 正式原理：轮廓是一串有顺序的边界点</h2>
-<h3>6.1 从“区域像素”转成“边界点”</h3>
-<p>轮廓（Contour）描述二值区域的边界。与连通域标签图不同，轮廓通常以点序列表示，点沿边界顺序排列，因此可以进一步计算几何量。输入通常是单通道二值图，常见约定是白色目标、黑色背景。</p>
-<p>例如一个近似矩形的目标，轮廓点会沿四周走一圈。它的轮廓面积可以用于比较大小，弧长可以近似周长；通过多边形逼近，可以把大量边界点简化成少量拐点。</p>
-<h3>6.2 检索模式：你希望保留哪些边界？</h3>
-<table><tr><th>模式</th><th>返回内容</th><th>适合场景</th><th>需要留意</th></tr>
-<tr><td><code>RETR_EXTERNAL</code></td><td>只返回最外层轮廓</td><td>只关心每个目标外形，不关心内部孔洞</td><td>孔洞边界不会作为独立轮廓返回</td></tr>
-<tr><td><code>RETR_LIST</code></td><td>返回所有轮廓，但不建立父子层级</td><td>需要所有边界，但不需要嵌套关系</td><td>不能通过 hierarchy 判断谁包含谁</td></tr>
-<tr><td><code>RETR_TREE</code></td><td>返回所有轮廓，并建立完整嵌套层级</td><td>环形零件、孔洞、嵌套区域</td><td>要正确遍历 hierarchy，避免把内外边界混为一谈</td></tr></table>
-<h3>6.3 hierarchy：每条轮廓与其他轮廓的关系</h3>
-<p>当使用 <code>RETR_TREE</code> 时，OpenCV 为每条轮廓提供一个四元素关系数组：<code>[next, previous, first_child, parent]</code>。它们不是坐标，而是指向其他轮廓索引的链接；若不存在对应关系，值为 -1。</p>
-<ul><li><strong>next：</strong>同一层级中的下一个轮廓。</li><li><strong>previous：</strong>同一层级中的上一个轮廓。</li><li><strong>first_child：</strong>当前轮廓包含的第一个子轮廓，例如外轮廓内部的孔洞边界。</li><li><strong>parent：</strong>当前轮廓的父轮廓，例如孔洞边界对应的外层轮廓。</li></ul>
-<p>一个简单环形目标通常至少有外轮廓和内孔轮廓：外轮廓的 <code>first_child</code> 指向内孔；内孔的 <code>parent</code> 指回外轮廓。若孔洞内部还有一个独立前景岛，层级还可以继续嵌套。</p>
-<div class="callout"><strong>示意层级（索引仅作说明）：</strong><br>轮廓 0：外边界 → <code>first_child = 1</code>，<code>parent = -1</code><br>轮廓 1：孔洞边界 → <code>parent = 0</code>，<code>first_child = -1</code><br>同层的 next / previous 则连接同一层的其他轮廓。实际索引顺序由图像和检索结果决定，不能预先假定。</div>
-<h3>6.4 轮廓近似、面积、周长和凸包</h3>
-<p><code>contourArea()</code> 根据轮廓点计算几何面积；<code>arcLength(contour, true)</code> 计算闭合轮廓的周长。它们与连通域的像素面积不是完全相同的量：一个是边界几何计算，一个是前景像素计数，离散边缘、轮廓采样和形状都会造成差异。</p>
-<p><code>approxPolyDP()</code> 使用 Douglas–Peucker 思路简化曲线。参数 epsilon 表示允许的近似误差尺度，通常结合轮廓周长设置，例如周长的 1%～3% 作为实验起点，而不是通用标准。epsilon 越大，点通常越少，细节也越容易丢失。</p>
-<p><code>convexHull()</code> 计算包住轮廓的最小凸包。可以把它想成用一根橡皮筋从外侧包住所有边界点；凹进去的部分会被跨过去。凸包适合描述整体外包形状，但会丢失凹陷细节。</p></section>
-<section><h2>7. C++ / OpenCV 实践</h2>
-<pre>#include &lt;opencv2/opencv.hpp&gt;
-#include &lt;iostream&gt;
-#include &lt;vector&gt;
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="./index.html">← 第二阶段目录</a><a href="../index.html">课程首页 ↑</a><a href="#courseware">配套课件 ↓</a></div>
+  <div class="p2-crumb"><span class="p2-chip">06 · SHAPE ANALYSIS</span><a href="./05-morphology.html">← 05 形态学</a><a href="./07-hough.html">07 霍夫变换 →</a></div>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-hero">
+  <div>
+    <div class="p2-eyebrow">06 · SHAPE ANALYSIS</div>
+    <h1>传送带零件计数：从掩膜到对象、面积与轮廓</h1>
+    <p>二值掩膜只是一堆白色像素。要回答“有几个、各在哪里、面积多大、哪个不合格”，需要把像素变成对象：连通域负责统计区域，轮廓负责描述边界。</p>
+    <div class="p2-taskline"><strong>任务：</strong>真实任务：对零件二值掩膜计数、按面积筛掉噪点、测量外接框；同时识别“粘连导致漏计”。</div>
+    <div class="p2-actions">
+      <button class="p2-btn primary" type="button" data-play-task>▶ 播放整个处理过程</button>
+      <a class="p2-btn ghost" href="#decision">先看工具怎么选</a>
+      <a class="p2-btn ghost" href="#lab">看原理实验</a>
+    </div>
+    <div class="p2-goal"><img src="assets/img/tasks/parts/05-measure.png" alt="目标结果缩略图"><span>目标：7 个连通域 → 面积筛选后保留 7 个 → 编号/外接框/最小面积矩形；注意左下两个圆粘成一个区域。</span></div>
+  </div>
+  <div class="p2-hero-media"><span class="p2-tag">真实任务 · 第 06 课</span><img src="assets/img/tasks/parts/00-mask.png" alt="含多个零件形状、一个粘连对和几个小噪点的合成二值掩膜"></div>
+</section>
 
-int main() {
-    // 输入约定：8-bit 单通道二值掩膜，白色(非零)为前景
-    cv::Mat binary = cv::imread("mask.png", cv::IMREAD_GRAYSCALE);
-    if (binary.empty()) {
-        std::cerr << "cannot open mask.png\n";
-        return 1;
-    }
+<section class="p2-section p2-theater" data-theater>
+  <div class="p2-sec-head"><div><div class="p2-kicker">TASK THEATER · 一步一步看图</div><h2>任务剧场：从原图到结果</h2></div><p>点步骤可跳转；自动播放每步停留约 3.8 秒，随时暂停。开启“卷帘对比”后拖动舞台，可直接比较上一步与当前步。</p></div>
+  <div class="p2-stepper" role="tablist" aria-label="处理步骤">
+      <button class="p2-step" type="button" role="tab" data-step="0" aria-selected="true" tabindex="0" data-img="assets/img/tasks/parts/00-mask.png" data-tag="① 输入" data-label="二值掩膜（含噪点与粘连）" data-see="几块白色区域 + 几个小白点；左下两个圆粘在一起。" data-what="阈值后的前景掩膜。" data-why="先确认掩膜质量，再谈统计。" data-risk="粘连/断裂会让对象数不等于真实零件数。" data-anno="{&quot;x&quot;: 18, &quot;y&quot;: 52, &quot;w&quot;: 25, &quot;h&quot;: 30, &quot;label&quot;: &quot;粘连的两个圆&quot;}"><img src="assets/img/tasks/parts/00-mask.png" alt="" loading="lazy"><span><b>二值掩膜（含噪点与粘连）</b><small>① 输入</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/parts/01-labels.png" data-tag="② 标记" data-label="连通域标记：每个区域一个编号" data-see="每个相连白色区域被染成不同颜色并编号。" data-what="从种子点向外扩展（BFS/DFS），8 连通把斜对角也算相连。" data-why="连通域把像素区域变成可统计的对象。" data-risk="两个零件粘在一起会共用一个编号；噪点也会占一个编号。" data-anno="{&quot;x&quot;: 18, &quot;y&quot;: 52, &quot;w&quot;: 25, &quot;h&quot;: 30, &quot;label&quot;: &quot;一个编号 = 一个连通域&quot;}"><img src="assets/img/tasks/parts/01-labels.png" alt="" loading="lazy"><span><b>连通域标记：每个区域一个编号</b><small>② 标记</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/parts/02-stats.png" data-tag="③ 统计" data-label="connectedComponentsWithStats：面积/外接框/质心" data-see="每个编号出现外接框和面积 A；小噪点面积只有 29。" data-what="stats 返回 [x, y, w, h, area]，centroids 返回质心坐标。" data-why="面积、位置、宽高比都是后续筛选和计数的依据。" data-risk="面积是像素数，不是毫米；测量需要标定。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 8, &quot;w&quot;: 38, &quot;h&quot;: 30, &quot;label&quot;: &quot;面积/外接框&quot;}"><img src="assets/img/tasks/parts/02-stats.png" alt="" loading="lazy"><span><b>connectedComponentsWithStats：面积/外接框/质心</b><small>③ 统计</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/parts/03-filtered.png" data-tag="④ 筛选" data-label="按面积过滤噪点" data-see="面积 &lt; 400 的小噪点被置灰，保留 7 个区域。" data-what="按 stats.area 过滤；噪点不再参与计数。" data-why="形态学去不掉的残留噪点可用面积筛选。" data-risk="面积阈值也可能误删小零件；需按实际尺寸设定。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 8, &quot;w&quot;: 38, &quot;h&quot;: 30, &quot;label&quot;: &quot;保留 7 个区域&quot;}"><img src="assets/img/tasks/parts/03-filtered.png" alt="" loading="lazy"><span><b>按面积过滤噪点</b><small>④ 筛选</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/parts/04-contours.png" data-tag="⑤ 轮廓" data-label="findContours：沿边界走一圈" data-see="绿色线条沿每个区域边界闭合，孔洞边界也被保留。" data-what="轮廓是一串有顺序的边界点；RETR_TREE 同时给出外轮廓和孔洞。" data-why="要周长、形状、圆度、多边形逼近时用轮廓。" data-risk="轮廓来自掩膜，掩膜断裂/粘连会直接传给轮廓。" data-anno="{&quot;x&quot;: 55, &quot;y&quot;: 25, &quot;w&quot;: 30, &quot;h&quot;: 30, &quot;label&quot;: &quot;边界与孔洞&quot;}"><img src="assets/img/tasks/parts/04-contours.png" alt="" loading="lazy"><span><b>findContours：沿边界走一圈</b><small>⑤ 轮廓</small></span></button>
+      <button class="p2-step" type="button" role="tab" data-step="5" aria-selected="false" tabindex="-1" data-img="assets/img/tasks/parts/05-measure.png" data-tag="⑥ 结果" data-label="计数 + 外接框 + 最小面积矩形" data-see="7 个框与编号；左下两个圆被框成一个大框。" data-what="轮廓 + minAreaRect/面积/周长；计数 = 7 个连通域。" data-why="把统计结果转成可交付的计数与尺寸。" data-risk="实际是 8 个零件却只数到 7：粘连导致漏计，应先做实例分离。" data-anno="{&quot;x&quot;: 18, &quot;y&quot;: 52, &quot;w&quot;: 25, &quot;h&quot;: 30, &quot;label&quot;: &quot;粘连漏计&quot;}"><img src="assets/img/tasks/parts/05-measure.png" alt="" loading="lazy"><span><b>计数 + 外接框 + 最小面积矩形</b><small>⑥ 结果</small></span></button>
+  </div>
+  <div class="p2-theater-grid">
+    <div>
+      <div class="p2-stage" data-stage>
+        <img class="p2-frame" data-frame src="assets/img/tasks/parts/00-mask.png" alt="二值掩膜（含噪点与粘连）">
+        <img class="p2-frame p2-frame-before" data-before src="assets/img/tasks/parts/00-mask.png" alt="" aria-hidden="true">
+        <div class="p2-anno" data-anno></div>
+        <div class="p2-wipe-line"></div><div class="p2-wipe-knob">⇄</div>
+      </div>
+      <div class="p2-controls">
+        <button class="p2-btn" type="button" data-prev>◀ 上一步</button>
+        <button class="p2-btn primary" type="button" data-play aria-pressed="false">▶ 播放</button>
+        <button class="p2-btn" type="button" data-next>下一步 ▶</button>
+        <button class="p2-btn ghost" type="button" data-wipe>卷帘对比</button>
+        <div class="p2-progress"><i data-progress></i></div>
+        <span class="p2-count" data-count>1 / 6</span>
+      </div>
+      <p class="p2-status" data-status aria-live="polite"></p>
+    </div>
+    <aside class="p2-caption" data-caption aria-live="polite">
+      <span class="p2-step-tag" data-c-tag></span>
+      <h3 data-c-title></h3>
+      <dl>
+        <div><dt>看什么</dt><dd data-c-see></dd></div>
+        <div><dt>发生了什么</dt><dd data-c-what></dd></div>
+        <div><dt>为什么用这个工具</dt><dd data-c-why></dd></div>
+        <div><dt>边界 / 代价</dt><dd class="risk" data-c-risk></dd></div>
+      </dl>
+    </aside>
+  </div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--cyan);font-size:13px;font-weight:600">查看与当前步骤同步的 C++ / OpenCV 代码</summary>
+  <pre class="p2-code" data-code><code><span class="p2-code-line" data-step="all">#include &lt;opencv2/opencv.hpp&gt;</span>
+<span class="p2-code-line" data-step="all">int main() {</span>
+<span class="p2-code-line" data-step="all">    cv::Mat mask = cv::imread(&quot;mask.png&quot;, cv::IMREAD_GRAYSCALE);</span>
+<span class="p2-code-line" data-step="all">    if (mask.empty()) return 1;</span>
+<span class="p2-code-line" data-step="2">    cv::Mat labels, stats, centroids;</span>
+<span class="p2-code-line" data-step="2">    int n = cv::connectedComponentsWithStats(mask, labels, stats, centroids, 8, CV_32S);</span>
+<span class="p2-code-line" data-step="3">    for (int i = 1; i &lt; n; ++i) {</span>
+<span class="p2-code-line" data-step="3">        int area = stats.at&lt;int&gt;(i, cv::CC_STAT_AREA);</span>
+<span class="p2-code-line" data-step="3">        if (area &lt; 400) continue;              // 面积筛选</span>
+<span class="p2-code-line" data-step="4">        cv::Mat comp = (labels == i);           // 取出单个区域</span>
+<span class="p2-code-line" data-step="5">        std::vector&lt;std::vector&lt;cv::Point&gt;&gt; contours;</span>
+<span class="p2-code-line" data-step="5">        cv::findContours(comp, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);</span>
+<span class="p2-code-line" data-step="6">        cv::RotatedRect box = cv::minAreaRect(contours[0]);</span>
+<span class="p2-code-line" data-step="6">        double perimeter = cv::arcLength(contours[0], true);</span>
+<span class="p2-code-line" data-step="6">        double area2 = cv::contourArea(contours[0]);</span>
+<span class="p2-code-line" data-step="all">        // 输出 i, area, box, perimeter, area2 ...</span>
+<span class="p2-code-line" data-step="3">    }</span>
+<span class="p2-code-line" data-step="all">    return 0;</span>
+<span class="p2-code-line" data-step="all">}</span></code></pre></details>
+  <noscript><p class="p2-lab-note">当前浏览器禁用了脚本：可逐个查看步骤帧文件，或使用支持 JavaScript 的浏览器播放任务剧场。</p></noscript>
+</section>
 
-    // 连通域：labels 是整数标签图；stats / centroids 包含背景行
-    cv::Mat labels, stats, centroids;
-    int labelCount = cv::connectedComponentsWithStats(
-        binary, labels, stats, centroids, 8, CV_32S
-    );
-    std::cout << "foreground components: " << labelCount - 1 << "\n";
+<section class="p2-section" id="decision" data-decision>
+  <div class="p2-sec-head"><div><div class="p2-kicker">DECISION POINT · 工具选择</div><h2>要“数一数/量一量”时，连通域和轮廓怎么分工？</h2></div><p>点卡片切换下方结果与判词：先看同一张输入在不同工具下的差别，再记“为什么不是它”。</p></div>
+  <div class="p2-decision-grid">
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/parts/02-stats.png" data-title="连通域统计" data-alt="连通域统计 结果" data-verdict="要数量、面积、位置、质心：直接 connectedComponentsWithStats；输出是每个区域的统计表。"><img src="assets/img/tasks/parts/02-stats.png" alt="连通域统计 输出" loading="lazy"><span><b>连通域统计<span class="p2-badge">数量/面积</span></b><small>要数量、面积、位置、质心：直接 connectedComponentsWithStats；输出是每个区域的统计表。</small></span></button>
+      <button class="p2-opt" type="button" data-default="0" data-img="assets/img/tasks/parts/04-contours.png" data-title="轮廓分析" data-alt="轮廓分析 结果" data-verdict="要边界长度、凹凸、孔洞层级、形状像不像：findContours + 面积/周长/圆度/多边形逼近。"><img src="assets/img/tasks/parts/04-contours.png" alt="轮廓分析 输出" loading="lazy"><span><b>轮廓分析<span class="p2-badge">边界/形状</span></b><small>要边界长度、凹凸、孔洞层级、形状像不像：findContours + 面积/周长/圆度/多边形逼近。</small></span></button>
+      <button class="p2-opt" type="button" data-default="1" data-img="assets/img/tasks/parts/05-measure.png" data-title="先连通域再轮廓" data-alt="先连通域再轮廓 结果" data-verdict="先连通域计数筛选，再对保留区域提取轮廓测量；注意粘连对象先分离，否则一个连通域会被当成一个零件。"><img src="assets/img/tasks/parts/05-measure.png" alt="先连通域再轮廓 输出" loading="lazy"><span><b>先连通域再轮廓<span class="p2-badge">推荐组合</span></b><small>先连通域计数筛选，再对保留区域提取轮廓测量；注意粘连对象先分离，否则一个连通域会被当成一个零件。</small></span></button>
+  </div>
+  <div class="p2-verdict">
+    <img data-verdict-img src="assets/img/tasks/parts/02-stats.png" alt="">
+    <div><h3 data-verdict-title></h3><p data-verdict-text></p></div>
+  </div>
+</section>
 
-    for (int label = 1; label < labelCount; ++label) {
-        int left = stats.at<int>(label, cv::CC_STAT_LEFT);
-        int top = stats.at<int>(label, cv::CC_STAT_TOP);
-        int width = stats.at<int>(label, cv::CC_STAT_WIDTH);
-        int height = stats.at<int>(label, cv::CC_STAT_HEIGHT);
-        int area = stats.at<int>(label, cv::CC_STAT_AREA);
-        double cx = centroids.at<double>(label, 0);
-        double cy = centroids.at<double>(label, 1);
+<section class="p2-section" id="lab">
+  <div class="p2-sec-head"><div><div class="p2-kicker">MECHANISM LAB · 原理放大镜</div><h2>原理放大镜：连通域标签如何从种子点扩散</h2></div><p>点击播放标记，观察 BFS 如何给每个连通区域编号；切换 4/8 连通，看斜对角接触是否被合并。</p></div>
+  
+<div class="p2-lab-grid" data-lab="cc">
+  <div class="p2-lab-canvas"><canvas id="labCC" width="664" height="246"></canvas></div>
+  <div class="p2-lab-panel">
+    <div class="p2-field"><label for="labCCConn">邻接规则</label><select id="labCCConn"><option value="8" selected>8 连通（含对角）</option><option value="4">4 连通（上下左右）</option></select></div>
+    <button class="p2-btn primary" id="labCCPlay" type="button">▶ 播放标记</button>
+    <div class="p2-lab-status" id="labCCStatus">正在加载掩膜…</div>
+    <p class="p2-lab-note">OpenCV 对应 <code>connectedComponentsWithStats()</code> 与 <code>findContours()</code>。</p>
+  </div>
+</div>
+</section>
 
-        std::cout << "label=" << label
-                  << " area=" << area
-                  << " box=(" << left << "," << top << ","
-                  << width << "," << height << ")"
-                  << " center=(" << cx << "," << cy << ")\n";
-    }
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">BOUNDARIES & TRANSFER · 边界与迁移</div><h2>什么时候会失败？换一个场景还能用吗？</h2></div></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>一个连通域 ≠ 一个零件</h3><p>两个零件接触/粘连时会被标成同一个 label；面积阈值只能筛选区域，不能把区域拆开。需要先改善分割或做距离变换/分水岭。</p></div>
+<div class="p2-mini"><h3>4 连通 vs 8 连通</h3><p>斜对角接触的两个像素：4 连通算两组，8 连通算一组。选择要符合目标对象的实际连接方式。</p></div>
+<div class="p2-mini"><h3>像素面积不是物理尺寸</h3><p>stats.area 是像素数；换算成毫米需要相机标定/已知尺寸参照，还要控制镜头畸变与拍摄姿态。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>迁移任务：</strong>文档版面：连通域筛小噪点与字符候选，按位置/尺寸组织文本块；笔画粘连会合并字符，需要谨慎选邻接与尺度。</p>
+</section>
 
-    // findContours 会把输入当作工作图像；clone 保留原始掩膜
-    cv::Mat contourInput = binary.clone();
-    std::vector<std::vector<cv::Point> > contours;
-    std::vector<cv::Vec4i> hierarchy;
-    cv::findContours(
-        contourInput, contours, hierarchy,
-        cv::RETR_TREE, cv::CHAIN_APPROX_SIMPLE
-    );
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">RECAP & CHECK · 复盘与理解检查</div><h2>把这条流水线收进脑子</h2></div></div>
+  <div class="p2-chain"><span>二值掩膜</span><i>→</i><span>连通域标记</span><i>→</i><span>stats 统计</span><i>→</i><span>面积筛选</span><i>→</i><span>findContours</span><i>→</i><span>minAreaRect 测量</span></div>
+  <div class="p2-quiz">
+    <h3>理解检查</h3>
+    <p>两个零件在二值掩膜中已经粘成一片，连通域结果只有一个 label。继续修改 stats 的面积阈值能把它们分开吗？</p>
+    <details><summary>查看参考思路</summary><p>不能。面积阈值只能筛选已经得到的区域，无法把一个连通区域自动拆成两个对象。需要先改善分割或做实例分离（如距离变换结合分水岭），再重新做连通域分析。</p></details>
+  </div>
+</section>
 
-    cv::Mat drawing = cv::Mat::zeros(binary.size(), CV_8UC3);
-    for (size_t i = 0; i < contours.size(); ++i) {
-        double area = cv::contourArea(contours[i]);
-        double perimeter = cv::arcLength(contours[i], true);
+<section class="p2-section courseware-links" id="courseware">
 
-        std::vector<cv::Point> polygon;
-        double epsilon = 0.02 * perimeter;
-        cv::approxPolyDP(contours[i], polygon, epsilon, true);
-
-        std::vector<cv::Point> hull;
-        cv::convexHull(contours[i], hull);
-
-        std::cout << "contour=" << i
-                  << " area=" << area
-                  << " perimeter=" << perimeter
-                  << " approx_vertices=" << polygon.size()
-                  << " parent=" << hierarchy[i][3] << "\n";
-
-        cv::drawContours(
-            drawing, contours, static_cast<int>(i),
-            cv::Scalar(80, 220, 210), 1
-        );
-    }
-
-    cv::imwrite("contours.png", drawing);
-    return 0;
-}</pre>
-<p><strong>输入与输出：</strong><code>binary</code> 是 8-bit 单通道掩膜，非零像素被视为前景。连通域标签图 <code>labels</code> 是整数图；stats 为每个 label 提供整数统计量；centroids 为双精度浮点坐标。轮廓是 <code>vector&lt;vector&lt;Point&gt;&gt;</code>，hierarchy 与 contours 一一对应。</p>
-<p><strong>为什么从 label=1 开始：</strong>label 0 是背景，不应计入目标数量。<code>labelCount</code> 是标签总数（包括背景），前景对象数是 <code>labelCount - 1</code>。</p>
-<p><strong>为什么先 clone：</strong>为了避免后续轮廓提取步骤影响还要复用的原始掩膜，显式传入 <code>binary.clone()</code> 是清晰稳妥的写法。OpenCV 4.x 的 findContours 对源图像的修改行为与早期版本有差异，但保留原图仍是良好实践。</p>
-<p><strong>CHAIN_APPROX_SIMPLE：</strong>压缩水平、垂直和对角方向上的冗余连续点，减少矩形边缘等直线段上的点数；它不等于多边形近似。若要按误差进一步简化轮廓，使用 <code>approxPolyDP()</code>。</p>
-<p><strong>编译运行：</strong>链接 OpenCV 的 core、imgproc、imgcodecs 模块。运行后查看控制台中的区域统计和轮廓几何量，并检查输出边界图。不同分割结果会直接改变对象数量、面积和轮廓形状。</p></section>
-<section><h2>8. 常见误区与失败边界</h2>
-<ul>
-<li><strong>把连通域数量当成真实物体数量：</strong>它统计的是掩膜中互相连通的区域。两个物体粘连会合并，一个物体断裂会拆分。先检查分割和形态学是否造成粘连/断裂。</li>
-<li><strong>忽略 4/8 连通的差异：</strong>斜角接触像素在两种规则下可能产生不同计数。应根据业务对角接触是否算“连接”的定义选择，并在边界样本上验证。</li>
-<li><strong>把 label 0 当成第一个目标：</strong>label 0 是背景。循环统计时通常从 1 开始。</li>
-<li><strong>混淆像素面积与轮廓面积：</strong><code>CC_STAT_AREA</code> 是前景像素数；<code>contourArea()</code> 是轮廓围成的几何面积。小目标或锯齿边界下，两者差异可能明显。</li>
-<li><strong>以为 RETR_EXTERNAL 会返回孔洞：</strong>它只保留外层轮廓。需要孔洞及嵌套关系时，使用 <code>RETR_TREE</code>；只需要所有轮廓但不需要层级时，可考虑 <code>RETR_LIST</code>。</li>
-<li><strong>把 CHAIN_APPROX_SIMPLE 当作形状简化：</strong>它压缩直线段上的冗余编码点；若要控制近似误差和顶点数量，使用 <code>approxPolyDP()</code> 并合理设置 epsilon。</li>
-<li><strong>把凸包当成原始轮廓：</strong>凸包会填平凹陷，适合整体外包描述，不适合保留缺口、凹槽等细节测量。</li>
-<li><strong>对噪声掩膜直接测量：</strong>孤立噪点会成为小连通域，边界毛刺会拉长周长。可先结合滤波、阈值和形态学清理，但核太大也会改变真实尺寸。</li>
-<li><strong>粘连目标只靠连通域无法拆开：</strong>若两个对象在掩膜中已连成一片，连通域只能给出一个 label。可评估距离变换 + 分水岭、凹点分割、形状先验或学习型实例分割。</li>
-<li><strong>把像素当作物理尺寸：</strong>面积单位默认是像素²，长度是像素。要得到毫米等物理单位，需要相机标定、平面尺度标定或已知几何参照，并控制透视影响。</li>
-</ul></section>
-<section><h2>9. 放进真实任务：从掩膜到可用的对象信息</h2>
-<p><strong>工业零件计数与筛选：</strong>稳定光源/曝光 → 灰度或颜色分割 → 形态学去噪 → <code>connectedComponentsWithStats()</code> → 按面积、宽高、位置过滤 → 对候选区域提取轮廓 → 测量周长、近似多边形和凸包。若零件互相接触，先处理实例分离，不要把“一个连通域”误当成“一个零件”。</p>
-<p><strong>文档版面与字符分析：</strong>灰度化 → 降噪 → 自适应阈值 → 形态学修补笔画 → 连通域筛选小噪点/字符候选 → 按位置和尺寸组织文本块 → 必要时提取轮廓检查外形。字符可能因笔画连接而合并，因此结构元素尺度和连通性都要谨慎选择。</p>
-<p><strong>颗粒、细胞或显微图像：</strong>背景校正/分割 → 形态学清理 → 连通域统计数量、面积和质心 → 轮廓计算周长、圆度或凸包特征 → 抽样人工复核。若颗粒重叠或接触，必须验证算法是否把多个对象合成一个区域。</p>
-<p class="callout"><strong>一条实用判断：</strong>如果问题是“每个区域有多少像素、在哪里”，从连通域开始；如果问题是“边界有多长、凹凸怎样、像不像某种几何形状”，再提取轮廓。两者都依赖前面的分割质量，不能替代分割本身。</p></section>
-<section><h2>10. 理解检查</h2>
-<p><strong>题目一：</strong>二值图中只有两个白色像素，它们只在对角线上接触。4 连通和 8 连通分别会得到几个前景连通域？</p>
-<details><summary>查看参考思路</summary><p>4 连通只看上下左右，因此两个像素互不可达，得到两个区域；8 连通还包含对角邻居，因此它们相连，得到一个区域。连通性规则是算法定义的一部分，会改变计数结果。</p></details>
-<p><strong>题目二：</strong>使用 <code>connectedComponentsWithStats()</code> 得到 <code>labelCount = 6</code>，其中有几个前景对象？为什么不是 6 个？</p>
-<details><summary>查看参考思路</summary><p>有 5 个前景对象。labelCount 包括背景标签 0，所以前景数量要减去背景这一项，即 6 - 1 = 5。</p></details>
-<p><strong>题目三：</strong>一个环形目标需要测量外边界和孔洞边界。为什么 <code>RETR_EXTERNAL</code> 不够？应该选什么模式？</p>
-<details><summary>查看参考思路</summary><p>RETR_EXTERNAL 只返回最外层边界，会忽略内部孔洞轮廓。需要完整嵌套关系时使用 RETR_TREE；它不仅返回内外边界，还通过 hierarchy 的 parent / child 等链接表达层级。</p></details>
-<p><strong>题目四：</strong>两个零件在二值掩膜中已经粘成一片，连通域结果只有一个 label。继续修改 stats 的面积阈值能把它们分开吗？</p>
-<details><summary>查看参考思路</summary><p>不能。面积阈值只能筛选已经得到的区域，无法把一个连通区域自动拆成两个对象。需要先改善分割或实例分离，例如距离变换结合分水岭，再重新做连通域分析。</p></details>
-<p><strong>动手任务：</strong>找一张包含独立目标、对角接触目标和环形目标的二值图。分别用 4/8 连通统计区域数量；再用 RETR_EXTERNAL、RETR_LIST、RETR_TREE 提取轮廓。记录每种模式返回的轮廓数、孔洞是否保留、hierarchy 是否包含父子关系，并解释哪种结果最符合你的测量目标。</p></section>
-<section id="courseware" class="courseware-links">
 <h2>配套课件（dip19）</h2>
 <p>本页讲连通域、轮廓与形状分析，可对照南京大学《数字图像处理》课件的以下内容（PDF，点击在新标签页打开）：</p>
 <ul>
@@ -198,126 +151,10 @@ int main() {
 <p class="cw-note">课件偏重形态学视角的连通分量与边界；OpenCV 的 connectedComponentsWithStats、findContours、approxPolyDP 等 API 用法以本页实践为准。</p>
 </section>
 </main>
-<script>
-(function(){
-  var W=360,H=240;
-  var ccInput=document.getElementById('ccInput'),ccOutput=document.getElementById('ccOutput');
-  var contourInput=document.getElementById('contourInput'),contourOutput=document.getElementById('contourOutput');
-  var ccIn=ccInput.getContext('2d'),ccOut=ccOutput.getContext('2d');
-  var ctIn=contourInput.getContext('2d'),ctOut=contourOutput.getContext('2d');
-  var mask=new Uint8Array(W*H);
-  function rect(x0,y0,x1,y1,v){for(var y=y0;y<y1;y++)for(var x=x0;x<x1;x++)if(x>=0&&x<W&&y>=0&&y<H)mask[y*W+x]=v;}
-  function disk(cx,cy,r,v){for(var y=-r;y<=r;y++)for(var x=-r;x<=r;x++)if(x*x+y*y<=r*r){var xx=cx+x,yy=cy+y;if(xx>=0&&xx<W&&yy>=0&&yy<H)mask[yy*W+xx]=v;}}
-  function makeMask(){
-    mask.fill(0);
-    // 左上：对角接触的小方块，4/8 连通结果不同
-    rect(22,22,42,42,1);rect(42,42,62,62,1);
-    // 上中：独立圆形目标
-    disk(132,40,16,1);
-    // 上右：一个矩形目标
-    rect(220,20,282,66,1);
-    // 中部：环形目标（黑色孔洞）
-    disk(88,145,39,1);disk(88,145,16,0);
-    // 右中：两个粘连圆形目标，故意构成同一个连通域
-    disk(226,133,25,1);disk(266,133,25,1);
-    // 下方：小噪声点
-    disk(25,207,2,1);disk(43,216,2,1);disk(58,202,2,1);
-  }
-  function paintMask(ctx,data){
-    var img=ctx.createImageData(W,H);
-    for(var i=0;i<data.length;i++){var p=i*4,v=data[i]?245:10;img.data[p]=v;img.data[p+1]=v;img.data[p+2]=v;img.data[p+3]=255;}
-    ctx.putImageData(img,0,0);
-  }
-  function drawCross(ctx,x,y,color){
-    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-5,y);ctx.lineTo(x+5,y);ctx.moveTo(x,y-5);ctx.lineTo(x,y+5);ctx.stroke();
-  }
-  function connectedComponents(connectivity){
-    var labels=new Int32Array(W*H),stats=[],label=0;
-    var dirs=connectivity===4?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-    var queue=new Int32Array(W*H),largest=0;
-    for(var start=0;start<mask.length;start++){
-      if(!mask[start]||labels[start])continue;
-      label++;var head=0,tail=0;queue[tail++]=start;labels[start]=label;
-      var area=0,minX=W,minY=H,maxX=-1,maxY=-1,sumX=0,sumY=0;
-      while(head<tail){
-        var pos=queue[head++],x=pos%W,y=Math.floor(pos/W);area++;sumX+=x;sumY+=y;
-        if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
-        for(var d=0;d<dirs.length;d++){
-          var nx=x+dirs[d][0],ny=y+dirs[d][1];
-          if(nx<0||nx>=W||ny<0||ny>=H)continue;
-          var ni=ny*W+nx;if(mask[ni]&&!labels[ni]){labels[ni]=label;queue[tail++]=ni;}
-        }
-      }
-      stats.push({label:label,area:area,left:minX,top:minY,width:maxX-minX+1,height:maxY-minY+1,cx:sumX/area,cy:sumY/area});
-      if(area>largest)largest=area;
-    }
-    return {labels:labels,stats:stats,largest:largest};
-  }
-  var palette=[[72,145,255],[73,205,170],[244,174,91],[194,135,255],[240,115,145],[112,205,225],[205,205,100],[140,170,220]];
-  function renderCC(){
-    var conn=Number(document.getElementById('connectivity').value),result=connectedComponents(conn);
-    paintMask(ccIn,mask);
-    var img=ccOut.createImageData(W,H);
-    for(var i=0;i<result.labels.length;i++){
-      var p=i*4,id=result.labels[i];
-      if(!id){img.data[p]=10;img.data[p+1]=16;img.data[p+2]=27;}
-      else{var c=palette[(id-1)%palette.length];img.data[p]=c[0];img.data[p+1]=c[1];img.data[p+2]=c[2];}
-      img.data[p+3]=255;
-    }
-    ccOut.putImageData(img,0,0);
-    ccOut.lineWidth=1.5;ccOut.font='11px sans-serif';
-    result.stats.forEach(function(s){
-      ccOut.strokeStyle='#f3f7ff';ccOut.strokeRect(s.left+.5,s.top+.5,s.width-1,s.height-1);
-      drawCross(ccOut,s.cx,s.cy,'#ffffff');
-      ccOut.fillStyle='#ffffff';ccOut.fillText(String(s.label),s.left+2,Math.max(11,s.top-3));
-    });
-    document.getElementById('ccCount').textContent=result.stats.length;
-    document.getElementById('ccRule').textContent=conn+' 连通';
-    document.getElementById('ccLargest').textContent=result.largest;
-    document.getElementById('ccStatus').textContent='当前为 '+conn+' 连通：识别到 '+result.stats.length+' 个前景区域。每个框是像素外接矩形，十字是质心。';
-  }
-  function isBoundary(x,y){
-    var idx=y*W+x;if(!mask[idx])return false;
-    return (x===0||!mask[idx-1])||(x===W-1||!mask[idx+1])||(y===0||!mask[idx-W])||(y===H-1||!mask[idx+W]);
-  }
-  function findHoleBoundary(){
-    // 对背景做 4 邻接 flood fill；未从图像边缘到达的背景像素视为封闭孔洞
-    var seen=new Uint8Array(W*H),q=new Int32Array(W*H),head=0,tail=0;
-    function add(x,y){var i=y*W+x;if(!mask[i]&&!seen[i]){seen[i]=1;q[tail++]=i;}}
-    for(var x=0;x<W;x++){add(x,0);add(x,H-1);}
-    for(var y=0;y<H;y++){add(0,y);add(W-1,y);}
-    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-    while(head<tail){var p=q[head++],x=p%W,y=Math.floor(p/W);for(var d=0;d<4;d++){var nx=x+dirs[d][0],ny=y+dirs[d][1];if(nx>=0&&nx<W&&ny>=0&&ny<H)add(nx,ny);}}
-    var holes=new Uint8Array(W*H);
-    for(var i=0;i<mask.length;i++)if(!mask[i]&&!seen[i])holes[i]=1;
-    return holes;
-  }
-  function renderContours(){
-    paintMask(ctIn,mask);
-    var tree=document.getElementById('contourMode').value==='tree';
-    var holes=findHoleBoundary(),img=ctOut.createImageData(W,H),outerCount=0,holeCount=0;
-    for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-      var idx=y*W+x,p=idx*4;
-      img.data[p]=10;img.data[p+1]=16;img.data[p+2]=27;img.data[p+3]=255;
-      if(isBoundary(x,y)){
-        img.data[p]=80;img.data[p+1]=220;img.data[p+2]=210;outerCount++;
-      }
-      if(tree&&holes[idx]){
-        // 将封闭背景孔洞的边界显示为橙色
-        var near=false;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var xx=x+dx,yy=y+dy;if(xx>=0&&xx<W&&yy>=0&&yy<H&&mask[yy*W+xx])near=true;}
-        if(near){img.data[p]=242;img.data[p+1]=166;img.data[p+2]=91;holeCount++;}
-      }
-    }
-    ctOut.putImageData(img,0,0);
-    document.getElementById('contourStatus').textContent=tree?
-      'RETR_TREE 示意：显示外边界与封闭孔洞边界。教学检测到孔洞区域 '+(holeCount>0?'并绘出内边界。':'；当前没有检测到封闭孔洞。'):
-      'RETR_EXTERNAL 示意：只显示外边界，内部孔洞边界不作为独立轮廓显示。';
-  }
-  document.getElementById('connectivity').addEventListener('change',renderCC);
-  document.getElementById('ccReset').addEventListener('click',function(){makeMask();document.getElementById('connectivity').value='8';renderCC();renderContours();});
-  document.getElementById('contourMode').addEventListener('change',renderContours);
-  document.getElementById('contourReset').addEventListener('click',function(){document.getElementById('contourMode').value='tree';renderContours();});
-  makeMask();renderCC();renderContours();
-})();
-</script>
-</body></html>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 看图说话 + 一步一步处理完整</span><span>步骤帧由 OpenCV 生成；页面交互为教学简化实现，已标注差异。</span></div></footer>
+<script src="assets/js/cv-core.js"></script>
+<script src="assets/js/p2-theater.js"></script>
+<script src="assets/js/p2-lab-data.js"></script>
+<script src="assets/js/p2-labs.js"></script>
+</body>
+</html>

@@ -3,82 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101c32">
+<meta name="theme-color" content="#0b1220">
 <title>第二阶段：经典图像处理算法 · OpenCV 学习中心</title>
-<meta name="description" content="从真实图像问题出发，学习如何选择滤波、边缘、阈值、形态学、轮廓、霍夫和模板匹配算法。">
+<meta name="description" content="从真实任务出发，用可播放的步骤图解学习灰度增强、滤波、边缘、阈值、形态学、连通域、霍夫与模板匹配，训练工具选择能力。">
+<link rel="stylesheet" href="assets/css/phase2.css">
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--surface:#111d31;--line:#263750;--text:#edf3fc;--muted:#9aabc2;--blue:#78a9ff;--cyan:#67d5d0;--green:#75d6a4}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#1b3960 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-a{color:inherit;text-decoration:none}.wrap{width:min(1080px,calc(100% - 36px));margin:auto}
-header{border-bottom:1px solid #ffffff18}.nav{height:62px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:14px}.nav a:hover,.link:hover{color:var(--blue)}
-.hero{padding:66px 0 42px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.16em;font-weight:700}h1{font-size:clamp(32px,5vw,52px);line-height:1.2;margin:12px 0 16px;letter-spacing:-.035em}.hero p{max-width:780px;color:#bdcadd;font-size:17px;margin:0}
-.callout{margin:22px 0 0;padding:16px 18px;border:1px solid #35547c;border-radius:12px;background:#142640;color:#d9e7fb}
-h2{font-size:24px;margin:32px 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 54px}
-.card{display:block;min-width:0;padding:20px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,var(--surface),#101a2b);transition:.18s}.card:hover{border-color:#648bc1;transform:translateY(-2px)}
-.num{font-size:11px;color:var(--cyan);letter-spacing:.12em}.card h3{font-size:19px;margin:7px 0}.card p{font-size:14px;color:var(--muted);margin:0}.question{display:block;margin-top:13px;padding-top:12px;border-top:1px solid #ffffff14;color:#b9d0f0;font-size:13px}.decision-guide{margin:0 0 44px}.decision-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.decision-item{padding:15px;border:1px solid var(--line);border-radius:10px;background:#101b2d}.decision-item b{display:block;color:var(--cyan);margin-bottom:5px}.decision-item p{margin:0;color:var(--muted);font-size:13px}.pipeline-note{margin-top:14px;padding:14px 16px;border-left:3px solid var(--cyan);background:#142640;color:#d9e7fb;font-size:14px}@media(max-width:650px){.decision-grid{grid-template-columns:1fr}}
-footer{border-top:1px solid #ffffff18;color:var(--muted);font-size:12px;padding:22px 0 30px}
-@media(max-width:650px){.grid{grid-template-columns:1fr}.hero{padding:46px 0 28px}.nav{height:auto;min-height:60px;gap:12px;flex-wrap:wrap}}
-.courseware-index{margin:0 0 44px}.courseware-index p{color:var(--muted);font-size:14px;margin:0 0 12px}.courseware-index code{background:#ffffff0d;padding:1px 5px;border-radius:4px}.courseware-index details{border:1px solid var(--line);border-radius:10px;background:#101b2d;padding:12px 14px}.courseware-index summary{cursor:pointer;color:var(--cyan);font-size:14px;font-weight:600}.cw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.cw-grid a{display:block;padding:9px 11px;border:1px solid #ffffff14;border-radius:8px;background:#0b1627;color:#d9e7fb;font-size:13px;line-height:1.5}.cw-grid a:hover{border-color:#648bc1;color:var(--blue)}.cw-grid b{color:var(--cyan);font-weight:600;margin-right:4px}@media(max-width:650px){.cw-grid{grid-template-columns:1fr}}
+.p2-index-hero{padding:52px 0 18px;max-width:860px}
+.p2-index-hero h1{font-size:clamp(32px,5vw,50px);line-height:1.16;letter-spacing:-.035em;margin:10px 0 14px}
+.p2-index-hero p{color:#c4d1e1;font-size:17px;margin:0}
+.p2-scene-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 6px}
+.p2-scene{display:block;border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden;transition:.16s}
+.p2-scene:hover{border-color:#648bc1;transform:translateY(-2px)}
+.p2-scene img{display:block;width:100%;height:118px;object-fit:cover;background:#060c16}
+.p2-scene span{display:block;padding:10px 12px}
+.p2-scene b{display:block;font-size:14px}
+.p2-scene small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:3px}
+.p2-sym-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.p2-sym{display:flex;flex-direction:column;gap:8px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);transition:.16s}
+.p2-sym:hover{border-color:#648bc1;transform:translateY(-2px)}
+.p2-sym img{display:block;width:100%;height:96px;object-fit:cover;border-radius:8px;background:#060c16}
+.p2-sym b{font-size:14px;color:#e6f0fc}
+.p2-sym small{color:var(--muted);font-size:12px;line-height:1.55}
+.p2-sym em{font-style:normal;color:var(--cyan);font-size:12px;font-weight:600;margin-top:auto}
+.p2-res-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.p2-res-list a{display:block;padding:9px 11px;border:1px solid #ffffff14;border-radius:8px;background:#0b1627;color:#d9e7fb;font-size:13px;line-height:1.5}
+.p2-res-list a:hover{border-color:#648bc1;color:var(--blue)}
+.p2-res-list b{color:var(--cyan);font-weight:600;margin-right:4px}
+@media(max-width:900px){.p2-scene-grid,.p2-sym-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.p2-scene-grid,.p2-sym-grid,.p2-res-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header><div class="wrap nav"><a href="../index.html">← 返回 OpenCV 学习中心</a><span>PHASE 02 · IMAGE PROCESSING</span></div></header>
-<main class="wrap">
-<section class="hero">
-<div class="eyebrow">FROM IMAGE PROBLEMS TO ALGORITHM CHOICES</div>
-<h1>第二阶段：经典图像处理算法</h1>
-<p>真实项目里，通常不会有人告诉你“请使用 Canny”或“请使用中值滤波”。你拿到的是一张有噪声、光照不均、目标粘连或形状不清楚的图片。本阶段训练的是：先判断问题，再选择算法，并通过实验确认它是否真的解决了问题。</p>
-<div class="callout"><strong>本阶段的核心能力：</strong>看到图像现象，能提出合理的算法候选；知道每种算法为什么有效、需要什么输入、会产生什么输出，以及在哪些条件下会失败。</div>
+<header class="p2-top"><div class="p2-wrap">
+  <div class="p2-crumb"><a href="../index.html">← OpenCV 学习中心</a><a href="./09-capstone.html">09 综合任务</a></div>
+  <span class="p2-chip">PHASE 02 · IMAGE PROCESSING</span>
+</div></header>
+<main class="p2-wrap">
+<section class="p2-index-hero">
+  <div class="p2-eyebrow">FROM IMAGE PROBLEMS TO TOOL CHOICES</div>
+  <h1>先看图，再选工具。</h1>
+  <p>真实项目里，没人会告诉你“请用 Canny”或“请用中值滤波”。你拿到的是一张有噪声、光照不均、目标粘连或形状不清的图。这一阶段用 8 个真实任务，把“现象 → 工具 → 参数 → 失败边界”一步一步演给你看。</p>
+  <div class="p2-actions">
+    <a class="p2-btn primary" href="./01-intensity-histogram.html">从第 01 课开始 →</a>
+    <a class="p2-btn ghost" href="#symptoms">按“我现在遇到什么问题”找课</a>
+    <a class="p2-btn ghost" href="#courseware">配套课件 dip19</a>
+  </div>
 </section>
-<h2>八个专题，按处理任务逐步推进</h2>
-<div class="grid">
-<a class="card" href="./01-intensity-histogram.html"><span class="num">01 · IMAGE INTENSITY</span><h3>灰度化、直方图与对比度增强</h3><p>图像太暗、太亮或灰蒙蒙时，怎样判断问题并改善可观察性？</p><span class="question">先判断：信息真的缺失了，还是只是显示得不明显？ →</span></a>
-<a class="card" href="./02-filtering.html"><span class="num">02 · DENOISING</span><h3>滤波与降噪</h3><p>均值、高斯、中值、双边滤波分别适合什么噪声，代价是什么？</p><span class="question">先判断：噪声长什么样，细节需要保留到什么程度？ →</span></a>
-<a class="card" href="./03-edge-detection.html"><span class="num">03 · EDGE DETECTION</span><h3>边缘检测</h3><p>如何找到亮度变化明显的位置，并从中提取物体边界线索？</p><span class="question">先判断：要找的是亮度变化，还是已经分割好的物体边界？ →</span></a>
-<a class="card" href="./04-thresholding.html"><span class="num">04 · SEGMENTATION</span><h3>阈值分割</h3><p>怎样依据像素强度把目标与背景分开？固定阈值何时不够用？</p><span class="question">先判断：目标和背景在灰度/颜色上是否可区分？ →</span></a>
-<a class="card" href="./05-morphology.html"><span class="num">05 · MORPHOLOGY</span><h3>形态学操作</h3><p>如何清理小噪点、修补小孔、连接断裂区域或分开细小粘连？</p><span class="question">先判断：二值区域的形状问题是什么尺度？ →</span></a>
-<a class="card" href="./06-components-contours.html"><span class="num">06 · SHAPE ANALYSIS</span><h3>连通域、轮廓与形状分析</h3><p>怎样把像素区域转成一个个对象，并测量面积、周长和外接框？</p><span class="question">先判断：需要像素区域统计，还是边界几何描述？ →</span></a>
-<a class="card" href="./07-hough.html"><span class="num">07 · GEOMETRIC PRIMITIVES</span><h3>霍夫直线与圆检测</h3><p>当图像里有规则直线或圆形结构时，怎样从边缘点中找出它们？</p><span class="question">先判断：目标是否能用直线/圆这样的参数模型描述？ →</span></a>
-<a class="card" href="./08-template-matching.html"><span class="num">08 · TEMPLATE SEARCH</span><h3>模板匹配</h3><p>已知一个小图案时，怎样在大图中搜索它的位置？有哪些变化会让它失效？</p><span class="question">先判断：目标外观是否足够固定，尺度和角度是否变化？ →</span></a>
-</div>
-<section class="decision-guide">
-<h2>先分清相邻算法：你真正要解决的是什么？</h2>
-<div class="decision-grid">
-<article class="decision-item"><b>01 对比度增强 vs 02 降噪</b><p>直方图/增强改变或诊断灰度分布；滤波主要压制噪声。增强可能把噪声一起放大，降噪也可能抹掉细节。先看问题是“灰度范围不好”还是“像素异常波动”。</p></article>
-<article class="decision-item"><b>03 边缘检测 vs 04 阈值分割</b><p>边缘检测找亮度变化明显的位置；阈值分割按像素值把区域分成前景与背景。要边界线索看边缘；要完整区域掩膜看阈值。两者输出都可能是黑白图，但含义不同。</p></article>
-<article class="decision-item"><b>05 形态学 vs 06 连通域/轮廓</b><p>形态学按结构元素改变前景形状；连通域给相连区域编号并统计，轮廓描述边界几何。先清理掩膜可用形态学；要计数、测面积或周长，再分析连通域/轮廓。形态学不会理解并拆开粘连物体。</p></article>
-<article class="decision-item"><b>07 霍夫 vs 08 模板匹配</b><p>霍夫从边缘证据中寻找直线、圆等参数化几何模型；模板匹配在大图中寻找已知外观的小图案。规则几何结构优先评估霍夫；外观、尺寸、方向稳定的已知样本优先评估模板匹配。</p></article>
-</div>
-<div class="pipeline-note"><strong>不要把八篇误认为必须串联的八步流水线。</strong>常见组合可能是“降噪 → 阈值 → 形态学 → 连通域/轮廓”，也可能是“降噪 → Canny → 霍夫”，模板匹配则可能独立用于定位。先根据任务选择必要步骤，再用真实样本验证。</div>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">SHARED SCENARIOS · 同一组场景贯穿 8 课</div><h2>四张图，走完整个 Phase 2</h2></div><p>同一张图会在不同课里被继续处理：先增强、再摆正、再二值化、再清理、再计数。你会亲眼看到工具之间的顺序依赖。</p></div>
+  <div class="p2-scene-grid">
+    <a class="p2-scene" href="./01-intensity-histogram.html"><img src="assets/img/tasks/room/00-original.jpg" alt="逆光室内场景"><span><b>A · 逆光室内</b><small>01 增强 → 直方图诊断 → CLAHE</small></span></a>
+    <a class="p2-scene" href="./03-edge-detection.html"><img src="assets/img/tasks/doc/00-original.jpg" alt="手机斜拍合同场景"><span><b>B · 手机拍合同</b><small>03 摆正 → 04 阈值 → 05 清理</small></span></a>
+    <a class="p2-scene" href="./06-components-contours.html"><img src="assets/img/tasks/parts/05-measure.png" alt="零件计数与测量结果"><span><b>C · 工业零件</b><small>02 去噪 → 04 分割 → 05 形态学 → 06 计数</small></span></a>
+    <a class="p2-scene" href="./07-hough.html"><img src="assets/img/tasks/road/05-lanes.jpg" alt="道路车道线候选"><span><b>D · 道路与界面</b><small>07 霍夫车道线 · 08 模板匹配找图标</small></span></a>
+  </div>
 </section>
-<section class="courseware-index" id="courseware">
-<h2>配套课件（dip19）</h2>
-<p>南京大学《数字图像处理》（2019 年秋）课堂课件已随仓库放在 <code>dip19/</code>。每课页末尾已链接到对应讲次；下面是全部 17 讲与勘误表，点击可在新标签页打开 PDF。</p>
-<details>
-<summary>展开全部课件列表（17 讲 + 勘误表）</summary>
-<div class="cw-grid">
-<a href="../dip19/Ch01.pdf" target="_blank" rel="noopener"><b>第 1 讲</b> 数字图像处理概述</a>
-<a href="../dip19/Ch02.pdf" target="_blank" rel="noopener"><b>第 2 讲</b> 空间域图像增强（I）：灰度变换与直方图</a>
-<a href="../dip19/Ch03.pdf" target="_blank" rel="noopener"><b>第 3 讲</b> 空间域图像增强（II）：直方图均衡与局部增强</a>
-<a href="../dip19/Ch04.pdf" target="_blank" rel="noopener"><b>第 4 讲</b> 空间域图像增强（III）：空间滤波与锐化</a>
-<a href="../dip19/Ch05.pdf" target="_blank" rel="noopener"><b>第 5 讲</b> 空间域图像增强（IV）：集合/逻辑操作与几何变换</a>
-<a href="../dip19/Ch06.pdf" target="_blank" rel="noopener"><b>第 6 讲</b> 频率域图像增强（I）：傅里叶变换</a>
-<a href="../dip19/Ch07.pdf" target="_blank" rel="noopener"><b>第 7 讲</b> 频率域图像增强（II）：离散傅里叶变换</a>
-<a href="../dip19/Ch08.pdf" target="_blank" rel="noopener"><b>第 8 讲</b> 频率域图像增强（III）：频率域滤波与平滑</a>
-<a href="../dip19/Ch09.pdf" target="_blank" rel="noopener"><b>第 9 讲</b> 频率域图像增强（IV）：锐化与选择性滤波</a>
-<a href="../dip19/Ch10.pdf" target="_blank" rel="noopener"><b>第 10 讲</b> 图像复原</a>
-<a href="../dip19/Ch11.pdf" target="_blank" rel="noopener"><b>第 11 讲</b> 彩色图像处理（I）</a>
-<a href="../dip19/Ch12.pdf" target="_blank" rel="noopener"><b>第 12 讲</b> 彩色图像处理（II）</a>
-<a href="../dip19/Ch13.pdf" target="_blank" rel="noopener"><b>第 13 讲</b> 图像分割：边缘检测与 Canny</a>
-<a href="../dip19/Ch14.pdf" target="_blank" rel="noopener"><b>第 14 讲</b> 图像分割：边缘连接与霍夫变换</a>
-<a href="../dip19/Ch15.pdf" target="_blank" rel="noopener"><b>第 15 讲</b> 图像压缩</a>
-<a href="../dip19/Ch16.pdf" target="_blank" rel="noopener"><b>第 16 讲</b> 形态学处理</a>
-<a href="../dip19/Ch17.pdf" target="_blank" rel="noopener"><b>第 17 讲</b> 目标识别</a>
-<a href="../dip19/ErrataSheets.pdf" target="_blank" rel="noopener"><b>附录</b> 教材勘误表（Errata Sheets）</a>
-</div>
-</details>
+
+<section class="p2-section" id="symptoms">
+  <div class="p2-sec-head"><div><div class="p2-kicker">SYMPTOM → TOOL · 按症状找工具</div><h2>你现在遇到的是哪一种“看不清”？</h2></div><p>每张卡片：现象 → 先试什么 → 去哪一课看完整动画。</p></div>
+  <div class="p2-sym-grid">
+    <a class="p2-sym" href="./01-intensity-histogram.html"><img src="assets/img/tasks/room/00-original.jpg" alt="逆光室内"><b>太暗 / 局部阴影 / 发灰</b><small>先看直方图：范围窄→拉伸；局部差异大→CLAHE；大片 255/0→已丢失。</small><em>01 灰度与对比度 →</em></a>
+    <a class="p2-sym" href="./02-filtering.html"><img src="assets/img/tasks/part/01-noisy.jpg" alt="带噪零件图"><b>画面有颗粒 / 黑白坏点</b><small>椒盐点→中值；高斯颗粒→高斯/双边；要保边→双边。</small><em>02 滤波与降噪 →</em></a>
+    <a class="p2-sym" href="./03-edge-detection.html"><img src="assets/img/tasks/doc/03-canny.jpg" alt="Canny 边缘图"><b>边界不清 / 要找物体外形</b><small>只要粗梯度→Sobel/Scharr；要细连续边→Canny；还要找角点/轮廓→轮廓筛选。</small><em>03 边缘检测 →</em></a>
+    <a class="p2-sym" href="./04-thresholding.html"><img src="assets/img/tasks/text/03-fixed.png" alt="固定阈值失败"><b>光照不均，分不开前景背景</b><small>均匀光→固定/Otsu；局部阴影→自适应阈值；灰度重叠→换颜色/纹理。</small><em>04 阈值分割 →</em></a>
+    <a class="p2-sym" href="./05-morphology.html"><img src="assets/img/tasks/mask/00-mask.png" alt="含噪点孔洞的掩膜"><b>掩膜有小点、小孔、断缝</b><small>去小白点→开运算；填小孔/接缝→闭运算；粘连→距离变换/分水岭。</small><em>05 形态学 →</em></a>
+    <a class="p2-sym" href="./06-components-contours.html"><img src="assets/img/tasks/parts/01-labels.png" alt="连通域标记"><b>要计数、测面积、找位置</b><small>数量/面积/质心→连通域 stats；边界/形状→轮廓；粘连先分离。</small><em>06 连通域与轮廓 →</em></a>
+    <a class="p2-sym" href="./07-hough.html"><img src="assets/img/tasks/road/04-hough.jpg" alt="霍夫候选线段"><b>要找规则直线 / 圆</b><small>整条直线→HoughLines；线段→HoughLinesP；圆→HoughCircles；候选≠语义。</small><em>07 霍夫变换 →</em></a>
+    <a class="p2-sym" href="./08-template-matching.html"><img src="assets/img/tasks/ui/05-result.jpg" alt="模板匹配结果"><b>已知小图案，找它在哪</b><small>外观/尺度/方向稳定→matchTemplate + 峰值 + NMS；旋转遮挡→特征匹配。</small><em>08 模板匹配 →</em></a>
+  </div>
+</section>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">DON'T CONFUSE · 先分清相邻算法</div><h2>名字很像，解决的问题不一样</h2></div><p>每课都有“决策点”同图对比；先记住这四组边界。</p></div>
+  <div class="p2-two-col">
+    <div class="p2-mini"><h3>01 对比度增强 vs 02 降噪</h3><p>增强改变或诊断灰度分布；滤波主要压制噪声。增强可能把噪声一起放大，降噪也可能抹掉细节。先看问题是“灰度范围不好”还是“像素异常波动”。</p></div>
+    <div class="p2-mini"><h3>03 边缘检测 vs 04 阈值分割</h3><p>边缘找亮度变化的位置；阈值按像素值把区域分成前景/背景。要边界线索看边缘，要完整区域掩膜看阈值。输出都可能是黑白图，但含义不同。</p></div>
+    <div class="p2-mini"><h3>05 形态学 vs 06 连通域/轮廓</h3><p>形态学按结构元素改变前景形状；连通域给相连区域编号并统计，轮廓描述边界几何。先清理掩膜用形态学，要计数/测面积再分析连通域/轮廓。</p></div>
+    <div class="p2-mini"><h3>07 霍夫 vs 08 模板匹配</h3><p>霍夫从边缘证据中寻找直线/圆等参数模型；模板匹配在大图中找已知外观的小图案。规则几何优先霍夫；外观/尺寸/方向稳定的样本优先模板匹配。</p></div>
+  </div>
+  <p class="p2-lab-note"><strong>不要把八课当成必须串联的八步流水线。</strong>常见组合是“降噪 → 阈值 → 形态学 → 连通域/轮廓”或“降噪 → Canny → 霍夫”；模板匹配常独立用于定位。先按任务选必要步骤，再用真实样本验证。</p>
+</section>
+
+<section class="p2-section">
+  <div class="p2-sec-head"><div><div class="p2-kicker">CAPSTONE · 综合任务</div><h2>把工具串成一条完整流水线</h2></div></div>
+  <div class="p2-two-col">
+    <a class="p2-mini" href="./09-capstone.html"><h3>文档扫描到 OCR-ready →</h3><p>斜拍合同：增强 → 四角定位/透视 → 自适应阈值 → 形态学修笔画 → 版面/字符连通域。</p></a>
+    <a class="p2-mini" href="./09-capstone.html"><h3>零件计数与测量 →</h3><p>工位图：去噪 → 阈值/Otsu → 形态学清理 → 连通域计数筛选 → 圆孔霍夫 → 模板确认。</p></a>
+  </div>
+</section>
+
+<section class="p2-section courseware-links" id="courseware">
+  <div class="p2-sec-head"><div><div class="p2-kicker">COURSEWARE · 配套课件</div><h2>南京大学《数字图像处理》（dip19）</h2></div><p>课件已随仓库放在 <code>dip19/</code>。每课页末链接到对应讲次与页码；以下是全部 17 讲与勘误表。</p></div>
+  <details>
+    <summary style="cursor:pointer;color:var(--cyan);font-size:14px;font-weight:600">展开全部课件列表（17 讲 + 勘误表）</summary>
+    <div class="p2-res-list">
+      <a href="../dip19/Ch01.pdf" target="_blank" rel="noopener"><b>第 1 讲</b> 数字图像处理概述</a>
+      <a href="../dip19/Ch02.pdf" target="_blank" rel="noopener"><b>第 2 讲</b> 空间域图像增强（I）：灰度变换与直方图</a>
+      <a href="../dip19/Ch03.pdf" target="_blank" rel="noopener"><b>第 3 讲</b> 空间域图像增强（II）：直方图均衡与局部增强</a>
+      <a href="../dip19/Ch04.pdf" target="_blank" rel="noopener"><b>第 4 讲</b> 空间域图像增强（III）：空间滤波与锐化</a>
+      <a href="../dip19/Ch05.pdf" target="_blank" rel="noopener"><b>第 5 讲</b> 空间域图像增强（IV）：集合/逻辑操作与几何变换</a>
+      <a href="../dip19/Ch06.pdf" target="_blank" rel="noopener"><b>第 6 讲</b> 频率域图像增强（I）：傅里叶变换</a>
+      <a href="../dip19/Ch07.pdf" target="_blank" rel="noopener"><b>第 7 讲</b> 频率域图像增强（II）：离散傅里叶变换</a>
+      <a href="../dip19/Ch08.pdf" target="_blank" rel="noopener"><b>第 8 讲</b> 频率域图像增强（III）：频率域滤波与平滑</a>
+      <a href="../dip19/Ch09.pdf" target="_blank" rel="noopener"><b>第 9 讲</b> 频率域图像增强（IV）：锐化与选择性滤波</a>
+      <a href="../dip19/Ch10.pdf" target="_blank" rel="noopener"><b>第 10 讲</b> 图像复原</a>
+      <a href="../dip19/Ch11.pdf" target="_blank" rel="noopener"><b>第 11 讲</b> 彩色图像处理（I）</a>
+      <a href="../dip19/Ch12.pdf" target="_blank" rel="noopener"><b>第 12 讲</b> 彩色图像处理（II）</a>
+      <a href="../dip19/Ch13.pdf" target="_blank" rel="noopener"><b>第 13 讲</b> 图像分割：边缘检测与 Canny</a>
+      <a href="../dip19/Ch14.pdf" target="_blank" rel="noopener"><b>第 14 讲</b> 图像分割：边缘连接与霍夫变换</a>
+      <a href="../dip19/Ch15.pdf" target="_blank" rel="noopener"><b>第 15 讲</b> 图像压缩</a>
+      <a href="../dip19/Ch16.pdf" target="_blank" rel="noopener"><b>第 16 讲</b> 形态学处理</a>
+      <a href="../dip19/Ch17.pdf" target="_blank" rel="noopener"><b>第 17 讲</b> 目标识别</a>
+      <a href="../dip19/ErrataSheets.pdf" target="_blank" rel="noopener"><b>附录</b> 教材勘误表（Errata Sheets）</a>
+    </div>
+  </details>
 </section>
 </main>
-<footer><div class="wrap">learn_opencv · 第二阶段 · 以问题驱动算法选择，以实验验证判断。</div></footer>
+<footer class="p2-footer"><div class="p2-wrap"><span>learn_opencv · 第二阶段 · 以问题驱动工具选择，以实验验证判断。</span><span>步骤帧由 OpenCV 生成；交互为教学简化实现。</span></div></footer>
 </body>
 </html>
